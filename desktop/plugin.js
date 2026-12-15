@@ -1,0 +1,2211 @@
+/**
+ * Session Status — right-rail panel for the focused chat: live status, the context window
+ * (share bar, two-group ledger, context files, telemetry) and the materials the conversation
+ * touched (files, outputs, web, skills, shell, tools).
+ *
+ * Plain ESM, no build step: UI is written with `jsx`/`jsxs` from `react/jsx-runtime`, and the
+ * only imports are `@hermes/plugin-sdk`, `react` and `react/jsx-runtime`. Every read goes
+ * through the public SDK (`host.state.*`, `host.request`/`host.requestProfile`, `ctx.rest`,
+ * `$artifactRegistry`); styles are one scoped `<style>` element using `hss-` classes only.
+ *
+ * The Python half (`plugin.yaml` + `dashboard/plugin_api.py`) records materials per session.
+ * When it is disabled or unreachable the panel degrades calmly: Context window, live status and
+ * Artifacts keep working, and a quiet hint explains what enabling the Python half adds.
+ */
+
+import {
+  $artifactRegistry,
+  artifactPreviewTarget,
+  atom,
+  Codicon,
+  compactNumber,
+  host,
+  KEYBINDS_AREA,
+  openExternalLink,
+  openPreview,
+  PALETTE_AREA,
+  queryClient,
+  STATUSBAR_AREAS,
+  Tip,
+  usePluginI18n,
+  useQuery,
+  useValue,
+  writeClipboardText
+} from '@hermes/plugin-sdk'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { jsx, jsxs } from 'react/jsx-runtime'
+
+// ── identity & constants ─────────────────────────────────────────────────────────────────────
+
+const PLUGIN_ID = 'session-status'
+const ACTION_ID = 'session-status.toggle'
+const STYLE_ID = 'hermes-plugin-session-status-css'
+const WORKSPACE_PANE_ID = `plugin-workspace:${PLUGIN_ID}`
+const FALLBACK_PANE_ID = `${PLUGIN_ID}:pane`
+const QK = 'hermes-plugin-session-status'
+const CATEGORIES = ['files', 'outputs', 'web', 'skills', 'shell', 'tools']
+const OVERVIEW_CATEGORIES = ['files', 'outputs', 'web', 'skills']
+const OP_PRIORITY = ['created', 'edited', 'read', 'searched']
+const ALL_PREVIEW_ROWS = 3
+const COPIED_MS = 1500
+const REFRESH_DEBOUNCE_MS = 900
+const REFRESH_MAX_WAIT_MS = 4000
+const BUSY_POLL_MS = 8000
+
+// ── locales (all 9 Hermes Desktop bundles) ───────────────────────────────────────────────────
+
+const LOCALES = {
+  "en": {
+    pane: 'Status',
+    panelLabel: 'Chat status and materials',
+    heading: 'Chat status',
+    refresh: 'Refresh',
+    refreshing: 'Refreshing…',
+    detached: 'No folder',
+    remote: 'Remote',
+    contextTitle: 'Context window',
+    conversationGroup: 'Conversation',
+    setupGroup: 'Setup & rules',
+    contextFiles: 'Context files',
+    freeSpace: 'Free space',
+    loading: 'Loading…',
+    contextEmpty: 'No context reading yet. Send a message to see it.',
+    estimatedNote: 'Estimated',
+    input: 'Input',
+    output: 'Output',
+    cacheHit: 'Cache hit',
+    speed: 'Speed',
+    cost: 'Cost',
+    compressions: 'Compressions',
+    materials: 'Materials',
+    searchPlaceholder: 'Search materials',
+    all: 'All',
+    files: 'Files',
+    outputs: 'Outputs',
+    web: 'Web',
+    skills: 'Skills',
+    shell: 'Shell',
+    tools: 'Tools',
+    opRead: 'Read',
+    opEdited: 'Edited',
+    opCreated: 'Created',
+    opSearched: 'Searched',
+    copyCommand: 'Copy command',
+    cannotPreview: "Can't preview this path",
+    copied: 'Copied',
+    emptyFresh: 'Nothing yet. Files, links and commands from this chat show up here.',
+    emptyFiltered: 'No materials match your search.',
+    openStatusPanel: 'Open status panel',
+    details: 'Details',
+    seeAll: 'See all',
+    statusReady: 'Ready',
+    statusWorking: 'Working',
+    statusError: 'Error',
+    togglePanel: "Toggle session status panel",
+    contextPill: percent => `Context ${percent}%`,
+    noSession: "Open or start a chat to see its status, context window and materials.",
+    pythonHintTitle: "Live materials are off",
+    pythonHint: "Enable the Session Status Python half to record Files, Web, Skills, Shell and Tools. Context window, live status and Artifacts keep working without it.",
+    categories: { conversation: "Conversation", mcp: "MCP", memory: "Memory", rules: "Rules", skills: "Skills", subagent_definitions: "Subagent definitions", system_prompt: "System prompt", tool_definitions: "Tool definitions" }
+  },
+  "zh": {
+    pane: '状态',
+    panelLabel: '聊天状态与资料',
+    heading: '聊天状态',
+    refresh: '刷新',
+    refreshing: '正在刷新…',
+    detached: '无文件夹',
+    remote: '远程',
+    contextTitle: '上下文窗口',
+    conversationGroup: '对话',
+    setupGroup: '设置与规则',
+    contextFiles: '上下文文件',
+    freeSpace: '剩余空间',
+    loading: '加载中…',
+    contextEmpty: '暂无上下文读数。发送一条消息即可查看。',
+    estimatedNote: '估算',
+    input: '输入',
+    output: '输出',
+    cacheHit: '缓存命中',
+    speed: '速度',
+    cost: '费用',
+    compressions: '压缩次数',
+    materials: '资料',
+    searchPlaceholder: '搜索资料',
+    all: '全部',
+    files: '文件',
+    outputs: '产出',
+    web: '网页',
+    skills: '技能',
+    shell: 'Shell',
+    tools: '工具',
+    opRead: '已读取',
+    opEdited: '已编辑',
+    opCreated: '已创建',
+    opSearched: '已搜索',
+    copyCommand: '复制命令',
+    cannotPreview: '无法预览此路径',
+    copied: '已复制',
+    emptyFresh: '暂无内容。此聊天中的文件、链接和命令会显示在这里。',
+    emptyFiltered: '没有符合搜索的资料。',
+    openStatusPanel: '打开状态面板',
+    details: '详情',
+    seeAll: '查看全部',
+    statusReady: '就绪',
+    statusWorking: '处理中',
+    statusError: '出错',
+    togglePanel: "切换会话状态面板",
+    contextPill: percent => `上下文 ${percent}%`,
+    noSession: "打开或新建一个聊天，即可查看其状态、上下文窗口和资料。",
+    pythonHintTitle: "实时资料记录未开启",
+    pythonHint: "启用 Session Status 的 Python 部分即可记录文件、网页、技能、Shell 和工具。上下文窗口、实时状态和产出物（Artifacts）不依赖它，照常可用。",
+    categories: { conversation: "对话", mcp: "MCP", memory: "记忆", rules: "规则", skills: "技能", subagent_definitions: "子代理定义", system_prompt: "系统提示词", tool_definitions: "工具定义" }
+  },
+  "zh-hant": {
+    pane: '狀態',
+    panelLabel: '對話狀態與資料',
+    heading: '對話狀態',
+    refresh: '重新整理',
+    refreshing: '正在重新整理…',
+    detached: '無資料夾',
+    remote: '遠端',
+    contextTitle: '上下文視窗',
+    conversationGroup: '對話',
+    setupGroup: '設定與規則',
+    contextFiles: '上下文檔案',
+    freeSpace: '剩餘空間',
+    loading: '載入中…',
+    contextEmpty: '尚無上下文讀數。傳送訊息即可查看。',
+    estimatedNote: '估算',
+    input: '輸入',
+    output: '輸出',
+    cacheHit: '快取命中',
+    speed: '速度',
+    cost: '費用',
+    compressions: '壓縮次數',
+    materials: '資料',
+    searchPlaceholder: '搜尋資料',
+    all: '全部',
+    files: '檔案',
+    outputs: '產出',
+    web: '網頁',
+    skills: '技能',
+    shell: 'Shell',
+    tools: '工具',
+    opRead: '已讀取',
+    opEdited: '已編輯',
+    opCreated: '已建立',
+    opSearched: '已搜尋',
+    copyCommand: '複製指令',
+    cannotPreview: '無法預覽此路徑',
+    copied: '已複製',
+    emptyFresh: '尚無內容。此對話中的檔案、連結與指令會顯示在這裡。',
+    emptyFiltered: '沒有符合搜尋的資料。',
+    openStatusPanel: '開啟狀態面板',
+    details: '詳細',
+    seeAll: '檢視全部',
+    statusReady: '就緒',
+    statusWorking: '處理中',
+    statusError: '錯誤',
+    togglePanel: "切換對話狀態面板",
+    contextPill: percent => `上下文 ${percent}%`,
+    noSession: "開啟或新增對話，即可查看其狀態、上下文視窗與資料。",
+    pythonHintTitle: "即時資料記錄未開啟",
+    pythonHint: "啟用 Session Status 的 Python 部分即可記錄檔案、網頁、技能、Shell 與工具。上下文視窗、即時狀態與產出物（Artifacts）不需要它，照常可用。",
+    categories: { conversation: "對話", mcp: "MCP", memory: "記憶", rules: "規則", skills: "技能", subagent_definitions: "子代理定義", system_prompt: "系統提示詞", tool_definitions: "工具定義" }
+  },
+  "ja": {
+    pane: 'ステータス',
+    panelLabel: 'チャットのステータスと資料',
+    heading: 'チャットのステータス',
+    refresh: '更新',
+    refreshing: '更新中…',
+    detached: 'フォルダなし',
+    remote: 'リモート',
+    contextTitle: 'コンテキストウィンドウ',
+    conversationGroup: '会話',
+    setupGroup: 'セットアップとルール',
+    contextFiles: 'コンテキストファイル',
+    freeSpace: '空き容量',
+    loading: '読み込み中…',
+    contextEmpty: 'コンテキストの計測はまだありません。メッセージを送ると表示されます。',
+    estimatedNote: '推定',
+    input: '入力',
+    output: '出力',
+    cacheHit: 'キャッシュヒット',
+    speed: '速度',
+    cost: 'コスト',
+    compressions: '圧縮回数',
+    materials: '資料',
+    searchPlaceholder: '資料を検索',
+    all: 'すべて',
+    files: 'ファイル',
+    outputs: '成果物',
+    web: 'ウェブ',
+    skills: 'スキル',
+    shell: 'シェル',
+    tools: 'ツール',
+    opRead: '読み取り',
+    opEdited: '編集',
+    opCreated: '作成',
+    opSearched: '検索',
+    copyCommand: 'コマンドをコピー',
+    cannotPreview: 'このパスはプレビューできません',
+    copied: 'コピーしました',
+    emptyFresh: 'まだ何もありません。このチャットのファイル、リンク、コマンドがここに表示されます。',
+    emptyFiltered: '検索に一致する資料はありません。',
+    openStatusPanel: 'ステータスパネルを開く',
+    details: '詳細',
+    seeAll: 'すべて表示',
+    statusReady: '待機中',
+    statusWorking: '実行中',
+    statusError: 'エラー',
+    togglePanel: "セッションステータスパネルを切り替え",
+    contextPill: percent => `コンテキスト ${percent}%`,
+    noSession: "チャットを開くか新しく始めると、ステータス、コンテキストウィンドウ、資料が表示されます。",
+    pythonHintTitle: "ライブ資料の記録はオフです",
+    pythonHint: "Session Status の Python 側を有効にすると、ファイル、ウェブ、スキル、シェル、ツールが記録されます。コンテキストウィンドウ、ライブステータス、アーティファクトはそのまま使えます。",
+    categories: { conversation: "会話", mcp: "MCP", memory: "メモリ", rules: "ルール", skills: "スキル", subagent_definitions: "サブエージェント定義", system_prompt: "システムプロンプト", tool_definitions: "ツール定義" }
+  },
+  "ar": {
+    pane: 'الحالة',
+    panelLabel: 'حالة المحادثة ومواردها',
+    heading: 'حالة المحادثة',
+    refresh: 'تحديث',
+    refreshing: 'جارٍ التحديث…',
+    detached: 'بلا مجلد',
+    remote: 'بعيد',
+    contextTitle: 'نافذة السياق',
+    conversationGroup: 'المحادثة',
+    setupGroup: 'الإعداد والقواعد',
+    contextFiles: 'ملفات السياق',
+    freeSpace: 'المساحة الحرة',
+    loading: 'جارٍ التحميل…',
+    contextEmpty: 'لا توجد قراءة للسياق بعد. أرسل رسالة لعرضها.',
+    estimatedNote: 'تقديري',
+    input: 'الإدخال',
+    output: 'الإخراج',
+    cacheHit: 'إصابات ذاكرة التخزين المؤقت',
+    speed: 'السرعة',
+    cost: 'التكلفة',
+    compressions: 'مرات الضغط',
+    materials: 'الموارد',
+    searchPlaceholder: 'ابحث في الموارد',
+    all: 'الكل',
+    files: 'الملفات',
+    outputs: 'المخرجات',
+    web: 'الويب',
+    skills: 'المهارات',
+    shell: 'Shell',
+    tools: 'الأدوات',
+    opRead: 'قراءة',
+    opEdited: 'تعديل',
+    opCreated: 'إنشاء',
+    opSearched: 'بحث',
+    copyCommand: 'نسخ الأمر',
+    cannotPreview: 'لا يمكن معاينة هذا المسار',
+    copied: 'تم النسخ',
+    emptyFresh: 'لا شيء بعد. تظهر هنا ملفات هذه المحادثة وروابطها وأوامرها.',
+    emptyFiltered: 'لا توجد موارد تطابق بحثك.',
+    openStatusPanel: 'فتح لوحة الحالة',
+    details: 'التفاصيل',
+    seeAll: 'عرض الكل',
+    statusReady: 'جاهز',
+    statusWorking: 'قيد العمل',
+    statusError: 'خطأ',
+    togglePanel: "تبديل لوحة حالة الجلسة",
+    contextPill: percent => `السياق ${percent}%`,
+    noSession: "افتح محادثة أو ابدأ واحدة لعرض حالتها ونافذة السياق ومواردها.",
+    pythonHintTitle: "تسجيل الموارد المباشر متوقف",
+    pythonHint: "فعّل جزء Python من Session Status لتسجيل الملفات والويب والمهارات وShell والأدوات. تبقى نافذة السياق والحالة المباشرة والمخرجات (Artifacts) تعمل بدونه.",
+    categories: { conversation: "المحادثة", mcp: "MCP", memory: "الذاكرة", rules: "القواعد", skills: "المهارات", subagent_definitions: "تعريفات الوكلاء الفرعيين", system_prompt: "موجّه النظام", tool_definitions: "تعريفات الأدوات" }
+  },
+  "ru": {
+    pane: 'Статус',
+    panelLabel: 'Статус и материалы чата',
+    heading: 'Статус чата',
+    refresh: 'Обновить',
+    refreshing: 'Обновление…',
+    detached: 'Нет папки',
+    remote: 'Удалённо',
+    contextTitle: 'Окно контекста',
+    conversationGroup: 'Разговор',
+    setupGroup: 'Настройка и правила',
+    contextFiles: 'Файлы контекста',
+    freeSpace: 'Свободно',
+    loading: 'Загрузка…',
+    contextEmpty: 'Данных о контексте пока нет. Отправьте сообщение, чтобы увидеть их.',
+    estimatedNote: 'Оценка',
+    input: 'Ввод',
+    output: 'Вывод',
+    cacheHit: 'Попадания в кэш',
+    speed: 'Скорость',
+    cost: 'Стоимость',
+    compressions: 'Сжатия',
+    materials: 'Материалы',
+    searchPlaceholder: 'Искать в материалах',
+    all: 'Все',
+    files: 'Файлы',
+    outputs: 'Результаты',
+    web: 'Веб',
+    skills: 'Навыки',
+    shell: 'Shell',
+    tools: 'Инструменты',
+    opRead: 'Прочитан',
+    opEdited: 'Изменён',
+    opCreated: 'Создан',
+    opSearched: 'Поиск',
+    copyCommand: 'Копировать команду',
+    cannotPreview: 'Невозможно открыть этот путь',
+    copied: 'Скопировано',
+    emptyFresh: 'Пока пусто. Файлы, ссылки и команды из этого чата появятся здесь.',
+    emptyFiltered: 'Нет материалов, подходящих под поиск.',
+    openStatusPanel: 'Открыть панель статуса',
+    details: 'Подробнее',
+    seeAll: 'Показать все',
+    statusReady: 'Готово',
+    statusWorking: 'В работе',
+    statusError: 'Ошибка',
+    togglePanel: "Показать или скрыть панель статуса сессии",
+    contextPill: percent => `Контекст ${percent}%`,
+    noSession: "Откройте или начните чат, чтобы увидеть его статус, окно контекста и материалы.",
+    pythonHintTitle: "Запись материалов выключена",
+    pythonHint: "Включите Python-часть Session Status, чтобы записывать файлы, веб, навыки, Shell и инструменты. Окно контекста, живой статус и артефакты работают и без неё.",
+    categories: { conversation: "Диалог", mcp: "MCP", memory: "Память", rules: "Правила", skills: "Навыки", subagent_definitions: "Определения субагентов", system_prompt: "Системный промпт", tool_definitions: "Определения инструментов" }
+  },
+  "fr": {
+    pane: 'Statut',
+    panelLabel: 'État et contenus de la discussion',
+    heading: 'État de la discussion',
+    refresh: 'Actualiser',
+    refreshing: 'Actualisation…',
+    detached: 'Aucun dossier',
+    remote: 'Distant',
+    contextTitle: 'Fenêtre de contexte',
+    conversationGroup: 'Conversation',
+    setupGroup: 'Configuration et règles',
+    contextFiles: 'Fichiers de contexte',
+    freeSpace: 'Espace libre',
+    loading: 'Chargement…',
+    contextEmpty: 'Pas encore de mesure du contexte. Envoyez un message pour la voir.',
+    estimatedNote: 'Estimation',
+    input: 'Entrée',
+    output: 'Sortie',
+    cacheHit: 'Cache utilisé',
+    speed: 'Vitesse',
+    cost: 'Coût',
+    compressions: 'Compressions',
+    materials: 'Contenus',
+    searchPlaceholder: 'Rechercher dans les contenus',
+    all: 'Tout',
+    files: 'Fichiers',
+    outputs: 'Productions',
+    web: 'Web',
+    skills: 'Compétences',
+    shell: 'Shell',
+    tools: 'Outils',
+    opRead: 'Lu',
+    opEdited: 'Modifié',
+    opCreated: 'Créé',
+    opSearched: 'Recherché',
+    copyCommand: 'Copier la commande',
+    cannotPreview: "Impossible d'afficher cet élément",
+    copied: 'Copié',
+    emptyFresh: 'Rien pour l’instant. Les fichiers, liens et commandes de cette discussion apparaissent ici.',
+    emptyFiltered: 'Aucun contenu ne correspond à votre recherche.',
+    openStatusPanel: 'Ouvrir le panneau de statut',
+    details: 'Détails',
+    seeAll: 'Tout voir',
+    statusReady: 'Prêt',
+    statusWorking: 'En cours',
+    statusError: 'Erreur',
+    togglePanel: "Afficher ou masquer le panneau de statut",
+    contextPill: percent => `Contexte ${percent} %`,
+    noSession: "Ouvrez ou démarrez une discussion pour voir son état, sa fenêtre de contexte et ses contenus.",
+    pythonHintTitle: "Enregistrement des contenus désactivé",
+    pythonHint: "Activez la partie Python de Session Status pour enregistrer fichiers, web, compétences, shell et outils. La fenêtre de contexte, le statut en direct et les artefacts fonctionnent sans elle.",
+    categories: { conversation: "Conversation", mcp: "MCP", memory: "Mémoire", rules: "Règles", skills: "Skills", subagent_definitions: "Définitions de sous-agents", system_prompt: "Invite système", tool_definitions: "Définitions d'outils" }
+  },
+  "de": {
+    pane: 'Status',
+    panelLabel: 'Chat-Status und Materialien',
+    heading: 'Chat-Status',
+    refresh: 'Aktualisieren',
+    refreshing: 'Wird aktualisiert…',
+    detached: 'Kein Ordner',
+    remote: 'Remote',
+    contextTitle: 'Kontextfenster',
+    conversationGroup: 'Unterhaltung',
+    setupGroup: 'Einrichtung & Regeln',
+    contextFiles: 'Kontextdateien',
+    freeSpace: 'Freier Platz',
+    loading: 'Wird geladen…',
+    contextEmpty: 'Noch keine Kontextmessung. Sende eine Nachricht, um sie zu sehen.',
+    estimatedNote: 'Geschätzt',
+    input: 'Eingabe',
+    output: 'Ausgabe',
+    cacheHit: 'Cache-Treffer',
+    speed: 'Tempo',
+    cost: 'Kosten',
+    compressions: 'Verdichtungen',
+    materials: 'Materialien',
+    searchPlaceholder: 'Materialien durchsuchen',
+    all: 'Alle',
+    files: 'Dateien',
+    outputs: 'Ergebnisse',
+    web: 'Web',
+    skills: 'Skills',
+    shell: 'Shell',
+    tools: 'Tools',
+    opRead: 'Gelesen',
+    opEdited: 'Bearbeitet',
+    opCreated: 'Erstellt',
+    opSearched: 'Durchsucht',
+    copyCommand: 'Befehl kopieren',
+    cannotPreview: 'Dieser Pfad lässt sich nicht anzeigen',
+    copied: 'Kopiert',
+    emptyFresh: 'Noch nichts. Dateien, Links und Befehle aus diesem Chat erscheinen hier.',
+    emptyFiltered: 'Keine Materialien passen zu deiner Suche.',
+    openStatusPanel: 'Statusbereich öffnen',
+    details: 'Details',
+    seeAll: 'Alle anzeigen',
+    statusReady: 'Bereit',
+    statusWorking: 'Aktiv',
+    statusError: 'Fehler',
+    togglePanel: "Statusbereich ein- oder ausblenden",
+    contextPill: percent => `Kontext ${percent} %`,
+    noSession: "Öffne oder starte einen Chat, um Status, Kontextfenster und Materialien zu sehen.",
+    pythonHintTitle: "Live-Materialien sind aus",
+    pythonHint: "Aktiviere den Python-Teil von Session Status, um Dateien, Web, Skills, Shell und Tools aufzuzeichnen. Kontextfenster, Live-Status und Artefakte funktionieren auch ohne ihn.",
+    categories: { conversation: "Konversation", mcp: "MCP", memory: "Memory", rules: "Regeln", skills: "Skills", subagent_definitions: "Subagent-Definitionen", system_prompt: "System-Prompt", tool_definitions: "Tool-Definitionen" }
+  },
+  "es": {
+    pane: 'Estado',
+    panelLabel: 'Estado y materiales del chat',
+    heading: 'Estado del chat',
+    refresh: 'Actualizar',
+    refreshing: 'Actualizando…',
+    detached: 'Sin carpeta',
+    remote: 'Remoto',
+    contextTitle: 'Ventana de contexto',
+    conversationGroup: 'Conversación',
+    setupGroup: 'Configuración y reglas',
+    contextFiles: 'Archivos de contexto',
+    freeSpace: 'Espacio libre',
+    loading: 'Cargando…',
+    contextEmpty: 'Aún no hay lectura de contexto. Envía un mensaje para verla.',
+    estimatedNote: 'Estimado',
+    input: 'Entrada',
+    output: 'Salida',
+    cacheHit: 'Aciertos de caché',
+    speed: 'Velocidad',
+    cost: 'Costo',
+    compressions: 'Compresiones',
+    materials: 'Materiales',
+    searchPlaceholder: 'Buscar materiales',
+    all: 'Todo',
+    files: 'Archivos',
+    outputs: 'Resultados',
+    web: 'Web',
+    skills: 'Habilidades',
+    shell: 'Shell',
+    tools: 'Herramientas',
+    opRead: 'Leído',
+    opEdited: 'Editado',
+    opCreated: 'Creado',
+    opSearched: 'Buscado',
+    copyCommand: 'Copiar comando',
+    cannotPreview: 'No se puede previsualizar esta ruta',
+    copied: 'Copiado',
+    emptyFresh: 'Aún no hay nada. Los archivos, enlaces y comandos de este chat aparecen aquí.',
+    emptyFiltered: 'Ningún material coincide con tu búsqueda.',
+    openStatusPanel: 'Abrir panel de estado',
+    details: 'Detalles',
+    seeAll: 'Ver todo',
+    statusReady: 'Listo',
+    statusWorking: 'Trabajando',
+    statusError: 'Error',
+    togglePanel: "Mostrar u ocultar el panel de estado",
+    contextPill: percent => `Contexto ${percent} %`,
+    noSession: "Abre o inicia un chat para ver su estado, su ventana de contexto y sus materiales.",
+    pythonHintTitle: "El registro de materiales está desactivado",
+    pythonHint: "Activa la parte de Python de Session Status para registrar archivos, web, habilidades, shell y herramientas. La ventana de contexto, el estado en vivo y los artefactos siguen funcionando sin ella.",
+    categories: { conversation: "Conversación", mcp: "MCP", memory: "Memoria", rules: "Reglas", skills: "Skills", subagent_definitions: "Definiciones de subagente", system_prompt: "Prompt del sistema", tool_definitions: "Definiciones de herramientas" }
+  }
+}
+
+// ── small pure helpers ───────────────────────────────────────────────────────────────────────
+
+const NULL_ATOM = atom(null)
+const FALSE_ATOM = atom(false)
+const EMPTY_ATOM = atom('')
+const EMPTY_REGISTRY_ATOM = atom({})
+
+const stateAtom = (name, fallback) => {
+  const candidate = host && host.state ? host.state[name] : undefined
+
+  return candidate && typeof candidate.get === 'function' && typeof candidate.subscribe === 'function'
+    ? candidate
+    : fallback
+}
+
+const num = value => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0)
+const numOrNull = value => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null)
+const positive = value => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null)
+const clampPct = value => Math.max(0, Math.min(100, value))
+const ratio = (part, whole) => (whole > 0 ? part / whole : 0)
+const str = value => (typeof value === 'string' ? value : value == null ? '' : String(value))
+const arr = value => (Array.isArray(value) ? value : [])
+const normKey = value => str(value).trim().toLowerCase() || 'default'
+
+const fmt = value => {
+  try {
+    return typeof compactNumber === 'function' ? compactNumber(value) : String(Math.round(value))
+  } catch {
+    return String(Math.round(value))
+  }
+}
+
+const pct = value =>
+  `${Math.max(0, Math.min(100, value * 100)).toFixed(value > 0 && value < 0.001 ? 1 : 0)}%`
+
+const usd = value => `$${value.toFixed(value < 1 ? 3 : 2)}`
+
+/** Only http(s) ever reaches `openExternalLink` — never javascript:, data:, file: or blob:. */
+function isHttp(value) {
+  try {
+    const protocol = new URL(str(value)).protocol
+
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+function openHttp(value) {
+  if (isHttp(value)) {
+    openExternalLink(new URL(value).href)
+
+    return true
+  }
+
+  return false
+}
+
+const WINDOWS_ABS = /^[a-zA-Z]:[\\/]/
+const SCHEME = /^([a-zA-Z][a-zA-Z0-9+.-]*):/
+
+/** A local filesystem path we may hand to the file preview, or null. URL schemes are refused. */
+function localPath(raw, cwd) {
+  const value = str(raw).trim().replace(/^`|`$/g, '')
+
+  if (!value || value.includes('\u0000')) {
+    return null
+  }
+
+  if (WINDOWS_ABS.test(value) || value.startsWith('/')) {
+    return value
+  }
+
+  if (SCHEME.test(value) || value.startsWith('~')) {
+    return null
+  }
+
+  if (!cwd) {
+    return null
+  }
+
+  const base = str(cwd).replace(/[\\/]+$/, '')
+  const sep = WINDOWS_ABS.test(base) && !base.includes('/') ? '\\' : '/'
+
+  return `${base}${sep}${value.replace(/^\.[\\/]/, '')}`
+}
+
+function fileUrl(path) {
+  const forward = path.replace(/\\/g, '/')
+
+  return `file://${forward.startsWith('/') ? '' : '/'}${encodeURI(forward).replace(/#/g, '%23').replace(/\?/g, '%3F')}`
+}
+
+const baseName = path => str(path).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || str(path)
+
+const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico'])
+
+function previewKindFor(path) {
+  const ext = (baseName(path).split('.').pop() || '').toLowerCase()
+
+  if (IMAGE_EXT.has(ext)) {
+    return 'image'
+  }
+
+  if (ext === 'html' || ext === 'htm') {
+    return 'html'
+  }
+
+  return ext === 'pdf' ? 'pdf' : 'text'
+}
+
+const primaryOp = ops => OP_PRIORITY.find(op => ops.includes(op)) || ops[0] || 'read'
+
+// ── context ledger (ported from the core status pane) ────────────────────────────────────────
+
+function computeLedger(breakdown, usage) {
+  const breakdownLimit = positive(breakdown && breakdown.context_max)
+  const categories = arr(breakdown && breakdown.categories)
+    .filter(category => category && typeof category.id === 'string')
+    .map(category => ({ category, tokens: num(category.tokens) }))
+    .filter(({ category, tokens }) => (category.id === 'conversation' ? tokens >= 0 : tokens > 0))
+
+  const categoryTotal = categories.reduce((sum, row) => sum + row.tokens, 0)
+  const fallbackUsed = num(breakdown && breakdown.estimated_total) || categoryTotal
+  let used
+  let limit
+  let estimated
+  let percent
+
+  if (breakdown && breakdownLimit) {
+    limit = breakdownLimit
+    used = num(breakdown.context_used) || fallbackUsed
+    estimated = breakdown.context_estimated === true || !num(breakdown.context_used)
+    percent = num(breakdown.context_percent) || (used / limit) * 100
+  } else {
+    const rawUsed = num(usage && usage.context_used) || num(breakdown && breakdown.context_used)
+
+    used = rawUsed || fallbackUsed
+    limit = num(usage && usage.context_max)
+    estimated =
+      (usage && usage.context_estimated === true) ||
+      (breakdown && breakdown.context_estimated === true) ||
+      (!rawUsed && fallbackUsed > 0)
+    percent = num(usage && usage.context_percent) || (limit > 0 ? (used / limit) * 100 : 0)
+  }
+
+  const segments = categories.map(({ category, tokens }) => ({
+    id: category.id,
+    label: str(category.label) || category.id,
+    tokens,
+    shareOfUsed: ratio(tokens, used || categoryTotal),
+    group: category.id === 'conversation' ? 'conversation' : 'setup'
+  }))
+
+  return {
+    used,
+    limit,
+    percent: clampPct(percent),
+    estimated: Boolean(estimated),
+    freeTokens: Math.max(0, limit - used),
+    segments,
+    conversationSegments: segments.filter(segment => segment.group === 'conversation'),
+    setupSegments: segments.filter(segment => segment.group === 'setup'),
+    cacheHitPct: numOrNull(usage && usage.cache_hit_pct),
+    inputTokens: num(usage && usage.input),
+    outputTokens: num(usage && usage.output),
+    avgTps: positive(usage && usage.avg_tps),
+    costUsd: positive(usage && usage.cost_usd),
+    compressions: num(usage && usage.compressions),
+    contextFiles: arr(breakdown && breakdown.context_files).filter(file => file && (file.path || file.label))
+  }
+}
+
+// ── materials payload (Python half) ──────────────────────────────────────────────────────────
+
+const EMPTY_MATERIALS = { files: [], media: [], shell: [], skills: [], tools: [], totalToolCalls: 0, turns: 0, web: [] }
+
+function normalizeMaterials(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return EMPTY_MATERIALS
+  }
+
+  return {
+    files: arr(raw.files)
+      .filter(file => file && str(file.path))
+      .map(file => ({
+        actions: arr(file.actions).map(str),
+        name: str(file.name) || baseName(file.path),
+        path: str(file.path)
+      })),
+    media: arr(raw.media)
+      .filter(item => item && str(item.path))
+      .map(item => ({
+        kind: item.kind === 'image' ? 'image' : 'file',
+        name: str(item.name) || baseName(item.path),
+        path: str(item.path),
+        remote: Boolean(item.remote)
+      })),
+    shell: arr(raw.shell)
+      .filter(item => item && str(item.raw_command || item.command))
+      .map(item => ({
+        command: str(item.command || item.raw_command),
+        error: Boolean(item.error),
+        interrupted: str(item.status) === 'interrupted',
+        raw: str(item.raw_command || item.command)
+      })),
+    skills: arr(raw.skills)
+      .filter(item => item && str(item.name))
+      .map(item => ({ action: str(item.action), name: str(item.name) })),
+    tools: arr(raw.tools)
+      .filter(item => item && str(item.name))
+      .map(item => ({ calls: num(item.calls), errors: num(item.errors), name: str(item.name) })),
+    totalToolCalls: num(raw.total_tool_calls),
+    turns: num(raw.turns),
+    web: arr(raw.web)
+      .filter(item => item && str(item.value) && (item.kind === 'search' || isHttp(item.value)))
+      .map(item => ({
+        calls: Math.max(1, num(item.count)),
+        kind: item.kind === 'search' ? 'search' : 'url',
+        label: str(item.label) || str(item.value),
+        value: str(item.value)
+      }))
+  }
+}
+
+// ── gateway routing ──────────────────────────────────────────────────────────────────────────
+
+/** Where the focused chat's RPC belongs: the ambient socket, or its owner via requestProfile. */
+function routeFor(owner, gatewayProfile, activeConnectionId) {
+  if (!owner || !str(owner.profile) || typeof host.requestProfile !== 'function') {
+    return null
+  }
+
+  const connectionId = str(owner.connectionId)
+  const otherConnection =
+    connectionId && connectionId !== 'local' && connectionId !== str(activeConnectionId || 'local')
+
+  if (otherConnection) {
+    return { connectionId, mode: 'remote', profile: owner.profile, targetProfile: owner.profile }
+  }
+
+  return normKey(owner.profile) !== normKey(gatewayProfile) ? owner.profile : null
+}
+
+const routeKey = route => (!route ? 'ambient' : typeof route === 'string' ? `p:${route}` : `c:${route.connectionId}:${route.profile}`)
+
+function requestFor(route, method, params) {
+  return route ? host.requestProfile(route, method, params) : host.request(method, params)
+}
+
+// ── panel lifecycle (module scoped, wired in register) ───────────────────────────────────────
+
+const $open = atom(false)
+let pluginCtx = null
+let closePanel = null
+let fallbackDispose = null
+
+const paneId = () => (typeof host.openWorkspace === 'function' ? WORKSPACE_PANE_ID : FALLBACK_PANE_ID)
+
+function paneVisibleNow() {
+  try {
+    return typeof host.paneVisibility === 'function' ? Boolean(host.paneVisibility(paneId()).get()) : true
+  } catch {
+    return true
+  }
+}
+
+const tr = (key, ...args) => (pluginCtx ? pluginCtx.i18n.t(key, ...args) : key)
+
+function openPanel() {
+  const ctx = pluginCtx
+
+  if (!ctx) {
+    return
+  }
+
+  if (typeof host.openWorkspace === 'function') {
+    // Re-opening the same id refreshes the render and fronts the existing tab.
+    closePanel = host.openWorkspace(PLUGIN_ID, {
+      surface: 'tool-panel',
+      title: tr('pane'),
+      minWidth: '300px',
+      tabLead: () => jsx(Codicon, { name: 'pulse', size: '0.8125rem' }),
+      render: () => jsx(SessionStatusPanel, { ctx }),
+      onClose: () => {
+        closePanel = null
+        $open.set(false)
+      }
+    })
+    $open.set(true)
+
+    return
+  }
+
+  // Older builds: a right-placed contributed pane.
+  if (!fallbackDispose) {
+    fallbackDispose = ctx.register({
+      id: 'pane',
+      area: 'panes',
+      title: tr('pane'),
+      data: { placement: 'right', width: '340px', minWidth: '300px' },
+      render: () => jsx(SessionStatusPanel, { ctx })
+    })
+  }
+
+  if (typeof host.revealPane === 'function') {
+    host.revealPane(FALLBACK_PANE_ID)
+  }
+
+  $open.set(true)
+}
+
+function hidePanel() {
+  const close = closePanel
+  const dispose = fallbackDispose
+
+  closePanel = null
+  fallbackDispose = null
+
+  try {
+    close && close()
+  } finally {
+    dispose && dispose()
+    $open.set(false)
+  }
+}
+
+function togglePanel() {
+  if ($open.get() && paneVisibleNow()) {
+    hidePanel()
+  } else {
+    openPanel()
+  }
+}
+
+// ── refresh fan-in (events → debounced invalidation) ─────────────────────────────────────────
+
+let pendingIds = null
+let cancelPending = null
+let pendingSince = 0
+
+function flushRefresh() {
+  const ids = pendingIds
+
+  pendingIds = null
+  pendingSince = 0
+  cancelPending = null
+
+  if (!ids || !queryClient) {
+    return
+  }
+
+  void queryClient.invalidateQueries({
+    predicate: query => {
+      const key = query.queryKey
+
+      if (!Array.isArray(key) || key[0] !== QK) {
+        return false
+      }
+
+      return ids.has('*') || ids.has(key[2]) || ids.has(key[3])
+    }
+  })
+}
+
+function scheduleRefresh(sessionId) {
+  const ctx = pluginCtx
+
+  if (!ctx) {
+    return
+  }
+
+  pendingIds = pendingIds || new Set()
+  pendingIds.add(str(sessionId) || '*')
+  pendingSince = pendingSince || Date.now()
+
+  if (cancelPending) {
+    cancelPending()
+  }
+
+  const wait = Date.now() - pendingSince >= REFRESH_MAX_WAIT_MS ? 0 : REFRESH_DEBOUNCE_MS
+
+  cancelPending = ctx.setTimeout(flushRefresh, wait)
+}
+
+// ── data hook ────────────────────────────────────────────────────────────────────────────────
+
+const S = {
+  awaitingResponse: () => stateAtom('awaitingResponse', FALSE_ATOM),
+  busy: () => stateAtom('busy', FALSE_ATOM),
+  connectionId: () => stateAtom('connectionId', NULL_ATOM),
+  cwd: () => stateAtom('cwd', EMPTY_ATOM),
+  focusedSessionId: () => stateAtom('focusedSessionId', stateAtom('activeSessionId', NULL_ATOM)),
+  focusedSessionOwner: () => stateAtom('focusedSessionOwner', NULL_ATOM),
+  focusedStoredSessionId: () => stateAtom('focusedStoredSessionId', NULL_ATOM),
+  focusedUsage: () => stateAtom('focusedUsage', NULL_ATOM),
+  gateway: () => stateAtom('gateway', EMPTY_ATOM),
+  gatewayProfile: () => stateAtom('gatewayProfile', stateAtom('profile', EMPTY_ATOM)),
+  model: () => stateAtom('model', EMPTY_ATOM),
+  profile: () => stateAtom('profile', EMPTY_ATOM)
+}
+
+const artifactsAtom = () => ($artifactRegistry && typeof $artifactRegistry.get === 'function' ? $artifactRegistry : EMPTY_REGISTRY_ATOM)
+
+function useFocus() {
+  return {
+    runtimeId: useValue(S.focusedSessionId()),
+    storedId: useValue(S.focusedStoredSessionId())
+  }
+}
+
+function useSessionStatus(ctx) {
+  const { runtimeId, storedId } = useFocus()
+  const owner = useValue(S.focusedSessionOwner())
+  const usage = useValue(S.focusedUsage())
+  const busy = Boolean(useValue(S.busy()))
+  const awaiting = Boolean(useValue(S.awaitingResponse()))
+  const model = str(useValue(S.model()))
+  const cwd = str(useValue(S.cwd()))
+  const profile = str(useValue(S.profile()))
+  const gatewayProfile = str(useValue(S.gatewayProfile()))
+  const gateway = str(useValue(S.gateway()))
+  const activeConnectionId = useValue(S.connectionId())
+  const registry = useValue(artifactsAtom())
+  const visible = usePaneVisible()
+
+  const route = routeFor(owner, gatewayProfile, activeConnectionId)
+  const routeId = routeKey(route)
+
+  const breakdownQuery = useQuery({
+    enabled: Boolean(runtimeId),
+    queryFn: () => requestFor(route, 'session.context_breakdown', { session_id: runtimeId }),
+    queryKey: [QK, 'breakdown', runtimeId || '', storedId || '', routeId],
+    refetchOnWindowFocus: false,
+    retry: 1,
+    staleTime: 4000
+  })
+
+  const materialsQuery = useQuery({
+    enabled: Boolean(runtimeId || storedId),
+    queryFn: async () => {
+      const params = new URLSearchParams()
+
+      params.set('session_id', runtimeId || storedId || '')
+
+      if (storedId) {
+        params.set('stored_session_id', storedId)
+      }
+
+      return normalizeMaterials(await ctx.rest(`/materials?${params.toString()}`, { timeoutMs: 8000 }))
+    },
+    queryKey: [QK, 'materials', runtimeId || '', storedId || ''],
+    refetchInterval: busy && visible ? BUSY_POLL_MS : false,
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 3000
+  })
+
+  const refetchBreakdown = breakdownQuery.refetch
+  const refetchMaterials = materialsQuery.refetch
+
+  // busy → idle: the turn just landed, so the ledger and materials moved.
+  const wasBusy = useRef(busy)
+
+  useEffect(() => {
+    const previous = wasBusy.current
+
+    wasBusy.current = busy
+
+    if (previous && !busy && (runtimeId || storedId)) {
+      const timer = setTimeout(() => {
+        void refetchBreakdown()
+        void refetchMaterials()
+      }, 600)
+
+      return () => clearTimeout(timer)
+    }
+
+    return undefined
+  }, [busy, refetchBreakdown, refetchMaterials, runtimeId, storedId])
+
+  const refresh = useCallback(() => {
+    void refetchBreakdown()
+    void refetchMaterials()
+  }, [refetchBreakdown, refetchMaterials])
+
+  const ledger = useMemo(() => computeLedger(breakdownQuery.data || null, usage || null), [breakdownQuery.data, usage])
+
+  const artifacts = useMemo(() => {
+    const seen = new Set()
+    const rows = []
+
+    for (const key of [storedId, runtimeId]) {
+      for (const record of key && registry ? arr(registry[key]) : []) {
+        if (record && record.id && !seen.has(record.id)) {
+          seen.add(record.id)
+          rows.push(record)
+        }
+      }
+    }
+
+    return rows.sort((a, b) => num(b.updatedAt) - num(a.updatedAt))
+  }, [registry, runtimeId, storedId])
+
+  const status =
+    gateway && gateway !== 'open' ? 'offline' : awaiting ? 'thinking' : busy ? 'working' : 'ready'
+
+  return {
+    artifacts,
+    breakdownLoading: breakdownQuery.isFetching,
+    busy,
+    cwd,
+    ledger,
+    loading: breakdownQuery.isFetching || materialsQuery.isFetching,
+    materials: materialsQuery.data || EMPTY_MATERIALS,
+    materialsOffline: materialsQuery.isError,
+    materialsReady: materialsQuery.isSuccess,
+    model,
+    owner: {
+      connectionId: owner && owner.connectionId ? str(owner.connectionId) : null,
+      profile: (owner && str(owner.profile)) || profile || null,
+      remote: Boolean(route && typeof route !== 'string')
+    },
+    refresh,
+    runtimeId: runtimeId || null,
+    status,
+    storedId: storedId || null
+  }
+}
+
+function usePaneVisible() {
+  const visibility = useMemo(() => {
+    try {
+      return typeof host.paneVisibility === 'function' ? host.paneVisibility(paneId()) : null
+    } catch {
+      return null
+    }
+  }, [])
+
+  const visible = useValue(visibility || FALSE_ATOM)
+
+  return visibility ? Boolean(visible) : true
+}
+
+// ── components ───────────────────────────────────────────────────────────────────────────────
+
+function useT() {
+  return usePluginI18n(PLUGIN_ID)
+}
+
+function IconButton({ active, children, disabled, label, onClick }) {
+  return jsx(Tip, {
+    label,
+    children: jsx('button', {
+      'aria-label': label,
+      'aria-pressed': active === undefined ? undefined : Boolean(active),
+      className: 'hss-icon-btn',
+      disabled,
+      onClick,
+      type: 'button',
+      children
+    })
+  })
+}
+
+function statusLabel(t, status) {
+  if (status === 'offline') {
+    return t('statusError')
+  }
+
+  return status === 'ready' ? t('statusReady') : t('statusWorking')
+}
+
+/** The pane: keyed on the focused chat so filters, disclosures and search never leak across. */
+function SessionStatusPanel({ ctx }) {
+  const { runtimeId, storedId } = useFocus()
+
+  return jsx(PanelBody, { ctx }, storedId || runtimeId || 'none')
+}
+
+function PanelBody({ ctx }) {
+  const t = useT()
+  const data = useSessionStatus(ctx)
+  const hasSession = Boolean(data.runtimeId || data.storedId)
+  const folder = data.cwd ? baseName(data.cwd) : t('detached')
+  const metaParts = [data.model, folder, data.owner.profile || 'default'].filter(Boolean)
+
+  return jsxs('section', {
+    'aria-label': t('panelLabel'),
+    className: 'hss-root',
+    children: [
+      jsxs('div', {
+        className: 'hss-header-block',
+        children: [
+          jsxs('header', {
+            className: 'hss-header',
+            children: [
+              jsx('h2', { className: 'hss-title hss-truncate', children: t('heading') }),
+              jsxs('span', {
+                'aria-live': 'polite',
+                className: 'hss-status',
+                children: [
+                  jsx('span', { 'aria-hidden': true, className: 'hss-status-dot', 'data-status': data.status }),
+                  jsx('span', { children: statusLabel(t, data.status) })
+                ]
+              }),
+              jsx(IconButton, {
+                disabled: !hasSession || data.loading,
+                label: data.loading ? t('refreshing') : t('refresh'),
+                onClick: data.refresh,
+                children: jsx(Codicon, { name: 'refresh', size: '0.875rem', spinning: data.loading })
+              })
+            ]
+          }),
+          jsxs('p', {
+            className: 'hss-meta-line',
+            children: [
+              metaParts.map((part, index) =>
+                jsxs(
+                  'span',
+                  {
+                    className: 'hss-truncate',
+                    children: [index > 0 && jsx('span', { className: 'hss-meta-sep', children: ' · ' }), part]
+                  },
+                  `${index}:${part}`
+                )
+              ),
+              data.owner.remote && jsx('span', { className: 'hss-meta-tag', children: t('remote') })
+            ]
+          })
+        ]
+      }),
+      hasSession
+        ? jsx(ContextCard, { data })
+        : jsx('div', { className: 'hss-card hss-card-pad', children: jsx('p', { className: 'hss-muted', children: t('noSession') }) }),
+      hasSession && jsx(MaterialsSection, { data })
+    ]
+  })
+}
+
+// ── context card ─────────────────────────────────────────────────────────────────────────────
+
+function categoryLabel(t, segment) {
+  const key = `categories.${segment.id}`
+  const value = t(key)
+
+  return value && value !== key ? value : segment.label
+}
+
+function ContextCard({ data }) {
+  const t = useT()
+  const { ledger } = data
+  const [hovered, setHovered] = useState(null)
+  const [selected, setSelected] = useState(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [filesOpen, setFilesOpen] = useState(false)
+  const active = hovered || selected
+  const hasWindow = ledger.limit > 0
+  const segmentTotal = ledger.segments.reduce((sum, segment) => sum + segment.tokens, 0)
+  const barBase = hasWindow ? ledger.limit : Math.max(segmentTotal, ledger.used, 1)
+  const nothing = !ledger.segments.length && ledger.used <= 0
+  const approx = ledger.estimated ? '~' : ''
+  const toggleSelected = id => setSelected(current => (current === id ? null : id))
+  const stats = []
+
+  if (ledger.cacheHitPct !== null) {
+    stats.push(`${t('cacheHit')} ${Math.round(ledger.cacheHitPct)}%`)
+  }
+
+  if (ledger.costUsd !== null) {
+    stats.push(usd(ledger.costUsd))
+  }
+
+  if (data.materials.turns > 0 || data.materials.totalToolCalls > 0) {
+    stats.push(`${data.materials.turns}/${data.materials.totalToolCalls}`)
+  }
+
+  const hover = id => ({
+    onBlur: () => setHovered(null),
+    onFocus: () => setHovered(id),
+    onMouseEnter: () => setHovered(id),
+    onMouseLeave: () => setHovered(null)
+  })
+
+  const hero = jsxs('div', {
+    className: 'hss-context-hero',
+    children: [
+      jsxs('div', {
+        className: 'hss-context-figure',
+        children: [
+          hasWindow &&
+            jsx('span', { className: 'hss-context-pct hss-num', children: `${approx}${Math.round(ledger.percent)}%` }),
+          jsx('span', {
+            className: 'hss-context-ratio hss-num',
+            children: `${approx}${fmt(ledger.used)}${hasWindow ? ` / ${fmt(ledger.limit)}` : ''}`
+          })
+        ]
+      }),
+      jsxs('button', {
+        'aria-expanded': detailsOpen,
+        className: 'hss-disclosure-btn',
+        onClick: () => setDetailsOpen(open => !open),
+        type: 'button',
+        children: [
+          jsx('span', { children: t('details') }),
+          jsx(Codicon, { name: detailsOpen ? 'chevron-up' : 'chevron-down', size: '0.75rem' })
+        ]
+      })
+    ]
+  })
+
+  const bar = jsx('div', {
+    'aria-label': t('contextTitle'),
+    className: 'hss-sharebar',
+    role: 'group',
+    children: ledger.segments.map(segment =>
+      jsx(
+        Tip,
+        {
+          label: `${categoryLabel(t, segment)} · ${fmt(segment.tokens)}`,
+          children: jsx('button', {
+            'aria-label': `${categoryLabel(t, segment)} ${fmt(segment.tokens)}`,
+            'aria-pressed': selected === segment.id,
+            className: 'hss-seg',
+            'data-active': active === segment.id ? '' : undefined,
+            'data-cat': segment.id,
+            onClick: () => {
+              setDetailsOpen(true)
+              toggleSelected(segment.id)
+            },
+            style: { width: pct(segment.tokens / barBase) },
+            type: 'button',
+            ...hover(segment.id)
+          })
+        },
+        segment.id
+      )
+    )
+  })
+
+  const row = segment => {
+    const expandable = segment.id === 'rules' && ledger.contextFiles.length > 0
+
+    return jsxs(
+      'div',
+      {
+        className: 'hss-row-wrap',
+        children: [
+          jsxs('button', {
+            'aria-expanded': expandable ? filesOpen : undefined,
+            'aria-pressed': selected === segment.id,
+            className: 'hss-row',
+            'data-active': active === segment.id ? '' : undefined,
+            onClick: () => {
+              toggleSelected(segment.id)
+
+              if (expandable) {
+                setFilesOpen(open => !open)
+              }
+            },
+            type: 'button',
+            ...hover(segment.id),
+            children: [
+              jsx('span', { 'aria-hidden': true, className: 'hss-dot', 'data-cat': segment.id }),
+              jsx('span', { className: 'hss-truncate', children: categoryLabel(t, segment) }),
+              jsx('span', { className: 'hss-tokens hss-num', children: `~${fmt(segment.tokens)}` }),
+              jsx('span', { className: 'hss-pct hss-num', children: pct(segment.shareOfUsed) }),
+              jsx('span', {
+                'aria-hidden': true,
+                className: 'hss-expand',
+                children: expandable && jsx(Codicon, { name: filesOpen ? 'chevron-down' : 'chevron-right', size: '0.75rem' })
+              })
+            ]
+          }),
+          expandable &&
+            filesOpen &&
+            jsx('ul', {
+              'aria-label': t('contextFiles'),
+              className: 'hss-files-detail',
+              children: ledger.contextFiles.map(file =>
+                jsx(
+                  'li',
+                  {
+                    'data-loaded': file.loaded === false ? 'false' : 'true',
+                    children: jsx(Tip, {
+                      label: str(file.path) || str(file.label),
+                      children: jsxs('span', {
+                        className: 'hss-file-line',
+                        tabIndex: 0,
+                        children: [
+                          jsx('span', { className: 'hss-truncate', children: str(file.label) || str(file.path) }),
+                          jsx('span', { className: 'hss-num', children: `~${fmt(num(file.est_tokens))}` })
+                        ]
+                      })
+                    })
+                  },
+                  `${str(file.path)}:${str(file.label)}`
+                )
+              )
+            })
+        ]
+      },
+      segment.id
+    )
+  }
+
+  const groups = [
+    { label: t('conversationGroup'), rows: ledger.conversationSegments },
+    { label: t('setupGroup'), rows: ledger.setupSegments }
+  ]
+
+  const metric = (label, value) =>
+    jsxs('div', { className: 'hss-metric', children: [jsx('dt', { children: label }), jsx('dd', { className: 'hss-num', children: value })] }, label)
+
+  const details = jsxs('div', {
+    className: 'hss-context-details',
+    children: [
+      jsxs('div', {
+        className: 'hss-ledger',
+        children: [
+          groups.map(
+            group =>
+              group.rows.length > 0 &&
+              jsxs(
+                'div',
+                {
+                  className: 'hss-ledger',
+                  children: [jsx('p', { className: 'hss-group-label', children: group.label }), group.rows.map(row)]
+                },
+                group.label
+              )
+          ),
+          hasWindow &&
+            ledger.freeTokens > 0 &&
+            jsx('p', { className: 'hss-group-label hss-num', children: `${t('freeSpace')} · ${fmt(ledger.freeTokens)}` })
+        ]
+      }),
+      jsxs('dl', {
+        className: 'hss-telemetry',
+        children: [
+          metric(t('input'), fmt(ledger.inputTokens)),
+          metric(t('output'), fmt(ledger.outputTokens)),
+          metric(t('cacheHit'), ledger.cacheHitPct === null ? '—' : `${Math.round(ledger.cacheHitPct)}%`),
+          metric(t('speed'), ledger.avgTps === null ? '—' : `${ledger.avgTps.toFixed(1)} tok/s`),
+          metric(t('cost'), ledger.costUsd === null ? '—' : usd(ledger.costUsd)),
+          metric(t('compressions'), String(ledger.compressions))
+        ]
+      })
+    ]
+  })
+
+  return jsxs('section', {
+    'aria-label': t('contextTitle'),
+    className: 'hss-section hss-context',
+    'data-active': active || undefined,
+    children: [
+      jsx('div', {
+        className: 'hss-section-head',
+        children: jsxs('span', {
+          className: 'hss-section-lead',
+          children: [
+            jsx('span', { children: t('contextTitle') }),
+            ledger.estimated && !nothing && jsx('span', { className: 'hss-count-pill', children: t('estimatedNote') })
+          ]
+        })
+      }),
+      jsx('div', {
+        className: 'hss-card hss-card-pad',
+        children: nothing
+          ? jsx('p', { className: 'hss-muted', children: data.breakdownLoading ? t('loading') : t('contextEmpty') })
+          : jsxs('div', {
+              className: 'hss-stack',
+              children: [
+                hero,
+                bar,
+                stats.length > 0 &&
+                  jsx('p', {
+                    className: 'hss-context-foot hss-num',
+                    children: stats.map((stat, index) =>
+                      jsxs('span', { children: [index > 0 && jsx('span', { className: 'hss-meta-sep', children: ' · ' }), stat] }, stat)
+                    )
+                  }),
+                detailsOpen && details
+              ]
+            })
+      })
+    ]
+  })
+}
+
+// ── materials ────────────────────────────────────────────────────────────────────────────────
+
+function MaterialsSection({ data }) {
+  const t = useT()
+  const [filter, setFilter] = useState('all')
+  const [query, setQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [copied, setCopied] = useState(null)
+  const searchRef = useRef(null)
+  const life = useRef({ alive: true, generation: 0, timer: null })
+  const { artifacts, materials, cwd, owner, runtimeId, storedId } = data
+
+  useEffect(() => {
+    const state = life.current
+
+    state.alive = true
+
+    return () => {
+      state.alive = false
+      state.generation += 1
+
+      if (state.timer) {
+        clearTimeout(state.timer)
+      }
+    }
+  }, [])
+
+  const cannotPreview = useCallback(
+    message => host.notify({ kind: 'warning', title: t('cannotPreview'), message: str(message) }),
+    [t]
+  )
+
+  const openLocal = useCallback(
+    raw => {
+      if (isHttp(raw)) {
+        openHttp(raw)
+
+        return
+      }
+
+      const path = localPath(raw, cwd)
+
+      if (!path || typeof openPreview !== 'function') {
+        cannotPreview(raw)
+
+        return
+      }
+
+      try {
+        openPreview(
+          {
+            kind: 'file',
+            label: baseName(path),
+            path,
+            previewKind: previewKindFor(path),
+            source: str(raw),
+            url: fileUrl(path)
+          },
+          storedId,
+          runtimeId,
+          owner.profile || undefined,
+          owner.connectionId || undefined
+        )
+      } catch {
+        cannotPreview(raw)
+      }
+    },
+    [cannotPreview, cwd, owner.connectionId, owner.profile, runtimeId, storedId]
+  )
+
+  const openArtifactRecord = useCallback(
+    record => {
+      if (typeof artifactPreviewTarget !== 'function' || typeof openPreview !== 'function') {
+        cannotPreview(record.title)
+
+        return
+      }
+
+      // The artifact belongs to the chat that generated it. Before the first stored id binds
+      // the registry is keyed by the runtime id, so that tab opens ownerless.
+      const pendingRuntime = record.sessionId === runtimeId && !storedId
+
+      openPreview(artifactPreviewTarget(record), pendingRuntime ? null : record.sessionId, runtimeId)
+    },
+    [cannotPreview, runtimeId, storedId]
+  )
+
+  const outputs = useMemo(() => {
+    const seen = new Set()
+    const rows = []
+
+    for (const record of artifacts) {
+      rows.push({ key: `artifact:${record.id}`, kind: 'artifact', onOpen: () => openArtifactRecord(record), title: str(record.title) || record.id })
+    }
+
+    for (const media of materials.media) {
+      if (seen.has(media.path)) {
+        continue
+      }
+
+      seen.add(media.path)
+
+      const remote = media.remote || isHttp(media.path)
+
+      if (remote && !isHttp(media.path)) {
+        continue
+      }
+
+      rows.push({
+        key: `media:${media.kind}:${media.path}`,
+        kind: media.kind,
+        onOpen: () => (remote ? openHttp(media.path) : openLocal(media.path)),
+        title: media.name,
+        tooltip: remote ? media.path : undefined
+      })
+    }
+
+    return rows
+  }, [artifacts, materials.media, openArtifactRecord, openLocal])
+
+  const needle = query.trim().toLowerCase()
+  const match = (...parts) => !needle || parts.some(part => str(part).toLowerCase().includes(needle))
+
+  const rows = {
+    files: materials.files.filter(file => match(file.name, file.path)),
+    outputs: outputs.filter(row => match(row.title, row.tooltip)),
+    shell: materials.shell.filter(row => match(row.command, row.raw)),
+    skills: materials.skills.filter(row => match(row.name)),
+    tools: materials.tools.filter(row => match(row.name)),
+    web: materials.web.filter(row => match(row.label, row.value))
+  }
+
+  const totals = {
+    files: materials.files.length,
+    outputs: outputs.length,
+    shell: materials.shell.length,
+    skills: materials.skills.length,
+    tools: materials.tools.length,
+    web: materials.web.length
+  }
+
+  const labels = {
+    files: t('files'),
+    outputs: t('outputs'),
+    shell: t('shell'),
+    skills: t('skills'),
+    tools: t('tools'),
+    web: t('web')
+  }
+
+  const total = CATEGORIES.reduce((sum, key) => sum + totals[key], 0)
+  const present = CATEGORIES.filter(key => totals[key] > 0)
+  const activeFilter = filter === 'all' || present.includes(filter) ? filter : 'all'
+  const overviewPresent = OVERVIEW_CATEGORIES.filter(key => rows[key].length > 0)
+  const pool = needle || overviewPresent.length === 0 ? CATEGORIES : OVERVIEW_CATEGORIES
+  const shown =
+    activeFilter === 'all' ? pool.filter(key => rows[key].length > 0) : rows[activeFilter].length > 0 ? [activeFilter] : []
+  const maxCalls = Math.max(1, ...materials.tools.map(tool => tool.calls))
+
+  const copyCommand = raw => {
+    const state = life.current
+    const generation = ++state.generation
+
+    Promise.resolve(writeClipboardText(raw))
+      .then(() => {
+        if (!state.alive || generation !== state.generation) {
+          return
+        }
+
+        setCopied(raw)
+
+        if (state.timer) {
+          clearTimeout(state.timer)
+        }
+
+        state.timer = setTimeout(() => setCopied(null), COPIED_MS)
+      })
+      .catch(() => host.notify({ kind: 'error', message: t('copyCommand') }))
+  }
+
+  const toggleSearch = () => {
+    setSearchOpen(open => {
+      if (open) {
+        setQuery('')
+
+        return false
+      }
+
+      requestAnimationFrame(() => searchRef.current && searchRef.current.focus())
+
+      return true
+    })
+  }
+
+  const opLabel = op => ({ created: t('opCreated'), edited: t('opEdited'), read: t('opRead'), searched: t('opSearched') })[op] || op
+  const icon = (name, size = '1rem', className = 'hss-mrow-icon') => jsx(Codicon, { className, name, size })
+
+  const renderRows = (key, limit) => {
+    switch (key) {
+      case 'files':
+        return rows.files.slice(0, limit).map(file => {
+          const op = primaryOp(file.actions)
+
+          return jsx(
+            Tip,
+            {
+              label: file.path,
+              children: jsxs('button', {
+                className: 'hss-mrow',
+                onClick: () => openLocal(file.path),
+                type: 'button',
+                children: [
+                  icon('file'),
+                  jsx('span', { className: 'hss-mrow-title hss-truncate', children: file.name }),
+                  jsx('span', { className: 'hss-mrow-meta', 'data-op': op, children: opLabel(op) })
+                ]
+              })
+            },
+            file.path
+          )
+        })
+      case 'outputs':
+        return rows.outputs.slice(0, limit).map(row => {
+          const button = jsxs('button', {
+            'aria-label': row.tooltip && row.tooltip !== row.title ? `${row.title} (${row.tooltip})` : undefined,
+            className: 'hss-mrow',
+            onClick: row.onOpen,
+            type: 'button',
+            children: [
+              icon(row.kind === 'image' ? 'file-media' : row.kind === 'artifact' ? 'code' : 'file'),
+              jsx('span', { className: 'hss-mrow-title hss-truncate', children: row.title }),
+              icon('chevron-right', '0.8125rem')
+            ]
+          })
+
+          return row.tooltip ? jsx(Tip, { label: row.tooltip, children: button }, row.key) : jsx('div', { className: 'hss-row-host', children: button }, row.key)
+        })
+      case 'web':
+        return rows.web.slice(0, limit).map(row =>
+          row.kind === 'url'
+            ? jsx(
+                Tip,
+                {
+                  label: row.value,
+                  children: jsxs('button', {
+                    className: 'hss-mrow',
+                    onClick: () => openHttp(row.value),
+                    type: 'button',
+                    children: [
+                      icon('globe'),
+                      jsx('span', { className: 'hss-mrow-title hss-truncate', children: row.label }),
+                      row.calls > 1 && jsx('span', { className: 'hss-mrow-meta hss-num', children: `×${row.calls}` })
+                    ]
+                  })
+                },
+                `url:${row.value}`
+              )
+            : jsxs(
+                'div',
+                {
+                  className: 'hss-mrow',
+                  'data-static': '',
+                  children: [
+                    icon('search'),
+                    jsx('span', { className: 'hss-mrow-title hss-truncate', children: row.label }),
+                    row.calls > 1 && jsx('span', { className: 'hss-mrow-meta hss-num', children: `×${row.calls}` })
+                  ]
+                },
+                `search:${row.value}`
+              )
+        )
+      case 'skills':
+        return rows.skills.slice(0, limit).map(skill =>
+          jsxs(
+            'div',
+            {
+              className: 'hss-mrow',
+              'data-static': '',
+              children: [
+                icon('book'),
+                jsx('span', { className: 'hss-mrow-title hss-truncate', children: skill.name }),
+                jsx('span', {
+                  className: 'hss-mrow-meta',
+                  'data-op': skill.action === 'managed' ? 'edited' : 'read',
+                  children: skill.action === 'managed' ? t('opEdited') : t('opRead')
+                })
+              ]
+            },
+            `${skill.action}:${skill.name}`
+          )
+        )
+      case 'shell':
+        return rows.shell.slice(0, limit).map(row => {
+          const done = copied === row.raw
+
+          return jsxs(
+            'div',
+            {
+              className: 'hss-mrow',
+              'data-static': '',
+              children: [
+                icon('terminal'),
+                jsx(Tip, {
+                  label: row.raw,
+                  children: jsx('span', { className: 'hss-mrow-title hss-mono hss-truncate', tabIndex: 0, children: row.command })
+                }),
+                (row.error || row.interrupted) && icon(row.interrupted ? 'debug-stop' : 'error', '0.8125rem', 'hss-flag'),
+                jsx(IconButton, {
+                  label: done ? t('copied') : t('copyCommand'),
+                  onClick: () => copyCommand(row.raw),
+                  children: jsx(Codicon, { name: done ? 'check' : 'copy', size: '0.8125rem' })
+                })
+              ]
+            },
+            row.raw
+          )
+        })
+      case 'tools':
+        return rows.tools.slice(0, limit).map(tool =>
+          jsxs(
+            'div',
+            {
+              className: 'hss-mrow',
+              'data-static': '',
+              children: [
+                icon('tools'),
+                jsx('span', { className: 'hss-mrow-title hss-truncate', children: tool.name }),
+                jsx('span', {
+                  'aria-hidden': true,
+                  className: 'hss-tool-track',
+                  children: jsx('span', { style: { width: `${(tool.calls / maxCalls) * 100}%` } })
+                }),
+                tool.errors > 0 && jsx('span', { className: 'hss-flag hss-num', children: `${tool.errors}!` }),
+                jsx('span', { className: 'hss-mrow-meta hss-num', children: String(tool.calls) })
+              ]
+            },
+            tool.name
+          )
+        )
+      default:
+        return null
+    }
+  }
+
+  const group = key => {
+    const list = rows[key]
+    const limit = activeFilter === 'all' && !needle ? ALL_PREVIEW_ROWS : list.length
+    const hidden = list.length - limit
+
+    return jsxs(
+      'div',
+      {
+        className: 'hss-mat-group',
+        children: [
+          activeFilter === 'all' &&
+            jsxs('div', {
+              className: 'hss-subhead',
+              children: [
+                jsx('span', { children: labels[key] }),
+                hidden > 0 &&
+                  jsx('button', {
+                    className: 'hss-see-all',
+                    onClick: () => setFilter(key),
+                    type: 'button',
+                    children: `${t('seeAll')} (${list.length})`
+                  })
+              ]
+            }),
+          renderRows(key, limit)
+        ]
+      },
+      key
+    )
+  }
+
+  const hint = data.materialsOffline &&
+    jsxs('div', {
+      className: 'hss-hint',
+      role: 'note',
+      children: [
+        jsx(Codicon, { className: 'hss-hint-icon', name: 'info', size: '0.875rem' }),
+        jsxs('div', {
+          className: 'hss-hint-text',
+          children: [jsx('p', { className: 'hss-hint-title', children: t('pythonHintTitle') }), jsx('p', { children: t('pythonHint') })]
+        })
+      ]
+    })
+
+  return jsxs('section', {
+    'aria-label': t('materials'),
+    className: 'hss-section',
+    children: [
+      jsxs('div', {
+        className: 'hss-section-head',
+        children: [
+          jsxs('span', {
+            className: 'hss-section-lead',
+            children: [
+              jsx('span', { children: t('materials') }),
+              total > 0 && jsx('span', { className: 'hss-count-pill hss-num', children: String(total) })
+            ]
+          }),
+          total > 0 &&
+            jsx(IconButton, {
+              active: searchOpen,
+              label: t('searchPlaceholder'),
+              onClick: toggleSearch,
+              children: jsx(Codicon, { name: 'search', size: '0.875rem' })
+            })
+        ]
+      }),
+      total === 0
+        ? !data.materialsOffline &&
+          jsx('div', {
+            className: 'hss-card',
+            children: jsx('p', { className: 'hss-muted', children: data.materialsReady ? t('emptyFresh') : t('loading') })
+          })
+        : jsxs('div', {
+            className: 'hss-stack',
+            children: [
+              jsx('div', {
+                'aria-label': t('materials'),
+                className: 'hss-chips',
+                role: 'group',
+                children: ['all', ...present].map(key =>
+                  jsxs(
+                    'button',
+                    {
+                      'aria-pressed': activeFilter === key,
+                      className: 'hss-chip',
+                      onClick: () => setFilter(key),
+                      type: 'button',
+                      children: [
+                        key === 'all' ? t('all') : labels[key],
+                        key !== 'all' && jsx('span', { className: 'hss-chip-count hss-num', children: String(totals[key]) })
+                      ]
+                    },
+                    key
+                  )
+                )
+              }),
+              (searchOpen || query.length > 0) &&
+                jsx('input', {
+                  'aria-label': t('searchPlaceholder'),
+                  className: 'hss-search',
+                  onChange: event => setQuery(event.target.value),
+                  placeholder: t('searchPlaceholder'),
+                  ref: searchRef,
+                  type: 'search',
+                  value: query
+                }),
+              jsx('div', {
+                className: 'hss-card',
+                children: shown.length === 0 ? jsx('p', { className: 'hss-muted', children: t('emptyFiltered') }) : shown.map(group)
+              })
+            ]
+          }),
+      hint
+    ]
+  })
+}
+
+// ── statusbar pill ───────────────────────────────────────────────────────────────────────────
+
+function StatusPill() {
+  const t = useT()
+  const usage = useValue(S.focusedUsage())
+  const busy = Boolean(useValue(S.busy()))
+  const percent = usage && positive(usage.context_max) ? clampPct(num(usage.context_percent) || (num(usage.context_used) / usage.context_max) * 100) : null
+  const rounded = percent === null ? null : Math.round(percent)
+  const tone = rounded === null ? undefined : rounded >= 95 ? 'danger' : rounded >= 80 ? 'warn' : undefined
+  const label = rounded === null ? t('openStatusPanel') : `${t('contextPill', rounded)} · ${t('openStatusPanel')}`
+
+  return jsx(Tip, {
+    label,
+    children: jsxs('button', {
+      'aria-label': label,
+      className: 'hss-pill',
+      'data-tone': tone,
+      onClick: () => openPanel(),
+      type: 'button',
+      children: [
+        jsx('span', { 'aria-hidden': true, className: 'hss-pill-dot', 'data-live': busy ? 'true' : undefined }),
+        jsx(Codicon, { name: 'pulse', size: '0.75rem' }),
+        rounded !== null && jsx('span', { className: 'hss-num', children: `${usage.context_estimated ? '~' : ''}${rounded}%` })
+      ]
+    })
+  })
+}
+
+// ── scoped styles ────────────────────────────────────────────────────────────────────────────
+
+const CSS = `
+.hss-root{
+  --hss-inset:.75rem;
+  --hss-row-h:calc(2.25rem - 2 * var(--portal-row-trim, 0px));
+  --hss-ink:var(--portal-text-primary, var(--ui-text-primary));
+  --hss-ink-2:var(--portal-text-secondary, var(--ui-text-secondary));
+  --hss-ink-3:var(--portal-text-tertiary, var(--ui-text-tertiary));
+  --hss-ink-label:var(--portal-text-quaternary, var(--ui-text-secondary));
+  --hss-card-bg:var(--portal-surface-card, var(--ui-bg-elevated));
+  --hss-card-radius:var(--portal-radius-settings-card, 15px);
+  --hss-control-bg:var(--portal-surface-control, color-mix(in srgb, var(--ui-text-primary) 7%, transparent));
+  --hss-hover:var(--portal-surface-row-hover, color-mix(in srgb, var(--ui-text-primary) 6%, transparent));
+  --hss-track:var(--portal-stroke-hairline, color-mix(in srgb, var(--ui-text-primary) 10%, transparent));
+  --hss-brand-bg:var(--portal-surface-brand, var(--ui-accent));
+  --hss-brand-ink:var(--portal-text-brand, var(--ui-blue, var(--ui-accent)));
+  --hss-brand-soft:var(--portal-surface-brand-card, color-mix(in srgb, var(--ui-blue, var(--ui-accent)) 14%, transparent));
+  --hss-ok:var(--portal-status-online, var(--ui-green));
+  --hss-warn:var(--portal-status-attention, var(--ui-status-warning, var(--ui-yellow)));
+  --hss-danger:var(--portal-text-danger, var(--ui-red));
+  --hss-fs-body:var(--portal-type-body-size, .8125rem);
+  --hss-fs-label:var(--portal-type-compact-size, .75rem);
+  --hss-fs-meta:var(--portal-type-meta-size, .75rem);
+  --hss-weight-body:var(--portal-weight-regular, 500);
+  --hss-weight-med:var(--portal-weight-medium, 600);
+  --hss-radius-control:var(--portal-radius-control, .375rem);
+  --hss-radius-round:var(--portal-radius-round, 999px);
+  --hss-dur:var(--portal-motion-fast, 120ms);
+  --hss-ease:var(--portal-ease, ease);
+  --hss-font-display:var(--portal-font-display, inherit);
+  --hss-font-body:var(--portal-font-body, inherit);
+  --hss-font-signal:var(--portal-font-signal, ui-monospace, SFMono-Regular, Menlo, monospace);
+  --hss-font-mono:var(--portal-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  display:flex;position:relative;height:100%;min-width:0;min-height:0;flex-direction:column;gap:1.5rem;
+  overflow-x:clip;overflow-y:auto;padding:1.25rem calc(.75rem + var(--hss-inset)) 1.5rem;
+  color:var(--hss-ink);font-family:var(--hss-font-body);font-size:var(--hss-fs-body);line-height:1.35;scrollbar-width:thin;
+}
+.hss-root *,.hss-root *::before,.hss-root *::after{box-sizing:border-box}
+:where(.hss-root button,.hss-pill){min-width:0;border:0;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.hss-root button:disabled{cursor:default;opacity:.45}
+.hss-root button:focus-visible,.hss-root input:focus-visible,.hss-root [tabindex]:focus-visible,.hss-pill:focus-visible{
+  outline:var(--portal-focus-ring-width, 1px) solid var(--portal-text-brand, var(--ui-text-tertiary));outline-offset:var(--portal-focus-ring-offset, 1px)}
+.hss-truncate{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hss-num{font-variant-numeric:tabular-nums}
+.hss-mono{font-family:var(--hss-font-mono)}
+.hss-stack{display:flex;min-width:0;flex-direction:column;gap:.75rem}
+.hss-header-block{display:flex;min-width:0;flex-direction:column;gap:.375rem}
+.hss-header{display:flex;min-width:0;align-items:center;gap:.5rem}
+.hss-title{min-width:0;flex:1;margin:0;color:var(--hss-ink);font-family:var(--hss-font-display);font-size:.9375rem;font-weight:var(--hss-weight-med);line-height:1.25}
+.hss-status{display:inline-flex;flex-shrink:0;align-items:center;gap:.375rem;color:var(--hss-ink-2);font-size:var(--hss-fs-label)}
+.hss-status-dot,.hss-pill-dot{width:.375rem;height:.375rem;flex-shrink:0;border-radius:var(--hss-radius-round);background:var(--hss-ink-3)}
+.hss-status-dot[data-status='ready']{background:var(--hss-ok)}
+.hss-status-dot[data-status='working'],.hss-pill-dot[data-live='true']{background:var(--hss-brand-bg);animation:hss-pulse 1.2s ease-in-out infinite}
+.hss-status-dot[data-status='thinking']{animation:hss-fade 1.6s ease-in-out infinite}
+.hss-status-dot[data-status='offline']{background:var(--hss-danger);opacity:.6}
+.hss-pill-dot:not([data-live]){display:none}
+@keyframes hss-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+@keyframes hss-fade{0%,100%{opacity:.9}50%{opacity:.25}}
+.hss-meta-line{display:flex;min-width:0;flex-wrap:wrap;align-items:center;gap:.375rem;margin:0;color:var(--hss-ink-3);font-size:var(--hss-fs-meta);line-height:1.4}
+.hss-meta-sep{opacity:.5}
+.hss-meta-tag{display:inline-flex;align-items:center;padding:.0625rem .375rem;border-radius:var(--hss-radius-round);background:var(--hss-control-bg);color:var(--hss-ink-2);font-family:var(--hss-font-signal);font-size:.6875rem;line-height:1.3}
+.hss-icon-btn{display:inline-flex;width:1.625rem;height:1.625rem;flex-shrink:0;align-items:center;justify-content:center;border-radius:var(--hss-radius-control);color:var(--hss-ink-3);transition:background var(--hss-dur) var(--hss-ease),color var(--hss-dur) var(--hss-ease)}
+.hss-icon-btn:hover:not(:disabled),.hss-icon-btn[aria-pressed='true']{background:var(--hss-hover);color:var(--hss-ink)}
+.hss-section{display:flex;min-width:0;flex-direction:column;gap:.5rem}
+.hss-section-head{display:flex;min-width:0;align-items:center;justify-content:space-between;gap:.5rem;margin:0;padding:.125rem 0;color:var(--hss-ink-label);font-size:var(--hss-fs-label);line-height:1.25}
+.hss-section-lead{display:inline-flex;min-width:0;align-items:center;gap:.4375rem}
+.hss-count-pill{display:inline-flex;align-items:center;padding:.0625rem .4375rem;border-radius:var(--hss-radius-round);background:var(--hss-brand-soft);color:var(--hss-brand-ink);font-family:var(--hss-font-signal);font-size:var(--hss-fs-meta);font-weight:400;line-height:1.25}
+.hss-card{display:flex;min-width:0;flex-direction:column;margin-inline:calc(-1 * var(--hss-inset));padding:.375rem var(--hss-inset);overflow:clip;border-radius:var(--hss-card-radius);background:var(--hss-card-bg)}
+.hss-card-pad{padding:.875rem var(--hss-inset);gap:.75rem}
+.hss-muted{margin:0;padding:.375rem 0;color:var(--hss-ink-3);font-size:var(--hss-fs-body);line-height:1.45}
+.hss-context-hero{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem}
+.hss-context-figure{display:inline-flex;min-width:0;align-items:baseline;gap:.5rem}
+.hss-context-pct{color:var(--hss-ink);font-family:var(--hss-font-display);font-size:1.5rem;font-weight:var(--hss-weight-med);letter-spacing:-.02em;line-height:1.05}
+.hss-context-ratio{color:var(--hss-ink-3);font-family:var(--hss-font-signal);font-size:var(--hss-fs-meta)}
+.hss-disclosure-btn{display:inline-flex;flex-shrink:0;align-items:center;gap:.25rem;padding:.25rem .5rem;margin-inline-end:-.5rem;border-radius:var(--hss-radius-control);color:var(--hss-ink-2);font-size:var(--hss-fs-meta);transition:background var(--hss-dur) var(--hss-ease),color var(--hss-dur) var(--hss-ease)}
+.hss-disclosure-btn:hover{background:var(--hss-hover);color:var(--hss-ink)}
+.hss-sharebar{position:relative;display:flex;width:100%;height:.5rem;gap:2px;overflow:visible;border-radius:var(--hss-radius-round);background:var(--hss-track)}
+.hss-seg{height:100%;min-width:3px;padding:0;border-radius:1px;background:var(--hss-seg, var(--hss-ink-3));transition:opacity var(--hss-dur) var(--hss-ease)}
+.hss-seg:first-of-type{border-start-start-radius:var(--hss-radius-round);border-end-start-radius:var(--hss-radius-round)}
+.hss-seg:last-of-type{border-start-end-radius:var(--hss-radius-round);border-end-end-radius:var(--hss-radius-round)}
+.hss-context[data-active] .hss-seg:not([data-active]){opacity:.28}
+.hss-seg[data-cat='system'],.hss-seg[data-cat='system_prompt'],.hss-dot[data-cat='system'],.hss-dot[data-cat='system_prompt']{--hss-seg:var(--context-usage-system)}
+.hss-seg[data-cat='tools'],.hss-seg[data-cat='tool_definitions'],.hss-dot[data-cat='tools'],.hss-dot[data-cat='tool_definitions']{--hss-seg:var(--context-usage-tools)}
+.hss-seg[data-cat='subagents'],.hss-seg[data-cat='subagent_definitions'],.hss-dot[data-cat='subagents'],.hss-dot[data-cat='subagent_definitions']{--hss-seg:var(--context-usage-subagents)}
+.hss-seg[data-cat='rules'],.hss-dot[data-cat='rules']{--hss-seg:var(--context-usage-rules)}
+.hss-seg[data-cat='skills'],.hss-dot[data-cat='skills']{--hss-seg:var(--context-usage-skills)}
+.hss-seg[data-cat='mcp'],.hss-dot[data-cat='mcp']{--hss-seg:var(--context-usage-mcp)}
+.hss-seg[data-cat='memory'],.hss-dot[data-cat='memory']{--hss-seg:var(--context-usage-memory)}
+.hss-seg[data-cat='conversation'],.hss-dot[data-cat='conversation']{--hss-seg:var(--context-usage-conversation)}
+.hss-context-foot{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .5rem;margin:0;color:var(--hss-ink-3);font-family:var(--hss-font-signal);font-size:var(--hss-fs-meta)}
+.hss-context-details{display:flex;flex-direction:column;gap:.875rem;padding-top:.375rem}
+.hss-ledger{display:flex;flex-direction:column;gap:.125rem}
+.hss-group-label{margin:.375rem 0 .125rem;color:var(--hss-ink-3);font-size:var(--hss-fs-meta)}
+.hss-group-label:first-child{margin-top:0}
+.hss-row-wrap,.hss-row-host{display:flex;flex-direction:column}
+.hss-row{display:grid;width:calc(100% + 2 * var(--hss-inset));min-height:2rem;grid-template-columns:.5rem minmax(0,1fr) auto auto .875rem;align-items:center;gap:.5rem;margin-inline:calc(-1 * var(--hss-inset));padding:.25rem var(--hss-inset);color:var(--hss-ink);font-size:var(--hss-fs-meta);transition:background var(--hss-dur) var(--hss-ease),opacity var(--hss-dur) var(--hss-ease)}
+.hss-row:hover,.hss-row[data-active]{background:var(--hss-hover)}
+.hss-context[data-active] .hss-row:not([data-active]){opacity:.45}
+.hss-dot{width:.4375rem;height:.4375rem;border-radius:var(--hss-radius-round);background:var(--hss-seg, var(--hss-ink-3))}
+.hss-tokens{color:var(--hss-ink-2);font-family:var(--hss-font-signal);text-align:end}
+.hss-pct{min-width:2.25rem;color:var(--hss-ink-3);font-family:var(--hss-font-signal);text-align:end}
+.hss-expand{display:inline-flex;align-items:center;justify-content:center;color:var(--hss-ink-3)}
+.hss-files-detail{display:flex;flex-direction:column;gap:.25rem;margin:.125rem 0 .375rem;padding:.125rem 0 .125rem 1.25rem;list-style:none;color:var(--hss-ink-2);font-size:var(--hss-fs-meta)}
+.hss-file-line{display:flex;min-width:0;align-items:center;justify-content:space-between;gap:.5rem}
+.hss-files-detail li[data-loaded='false']{opacity:.5}
+.hss-telemetry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem .625rem;margin:0;padding-top:.25rem}
+.hss-metric{display:flex;min-width:0;flex-direction:column;gap:.125rem}
+.hss-metric dt{color:var(--hss-ink-3);font-size:.6875rem}
+.hss-metric dd{margin:0;color:var(--hss-ink);font-family:var(--hss-font-signal);font-size:var(--hss-fs-meta);font-weight:var(--hss-weight-med)}
+.hss-chips{display:flex;flex-wrap:wrap;gap:.3125rem}
+.hss-chip{display:inline-flex;align-items:center;gap:.25rem;padding:.1875rem .625rem;border-radius:var(--hss-radius-round);background:var(--hss-control-bg);color:var(--hss-ink-2);font-size:var(--hss-fs-meta);font-weight:var(--hss-weight-med);line-height:1.35;transition:background var(--hss-dur) var(--hss-ease),color var(--hss-dur) var(--hss-ease)}
+.hss-chip:hover{background:var(--hss-hover);color:var(--hss-ink)}
+.hss-chip[aria-pressed='true']{background:var(--hss-brand-soft);color:var(--hss-brand-ink)}
+.hss-chip-count{font-family:var(--hss-font-signal);font-weight:400;opacity:.78}
+.hss-search{width:100%;height:2rem;padding:0 .75rem;border:0;border-radius:var(--hss-radius-round);background:var(--hss-card-bg);color:var(--hss-ink);font:inherit;font-size:var(--hss-fs-meta)}
+.hss-search::placeholder{color:var(--hss-ink-3)}
+.hss-mat-group{display:flex;min-width:0;flex-direction:column}
+.hss-mat-group + .hss-mat-group{margin-top:.625rem}
+.hss-subhead{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:0;padding:.25rem 0;color:var(--hss-ink-3);font-size:var(--hss-fs-meta)}
+.hss-see-all{padding:.125rem .375rem;margin-inline-end:-.375rem;border-radius:var(--hss-radius-control);color:var(--hss-ink-3);font-size:var(--hss-fs-meta);transition:color var(--hss-dur) var(--hss-ease)}
+.hss-see-all:hover{color:var(--hss-ink)}
+.hss-mrow{display:flex;width:calc(100% + 2 * var(--hss-inset));min-width:0;min-height:var(--hss-row-h);align-items:center;gap:.625rem;margin-inline:calc(-1 * var(--hss-inset));padding:0 var(--hss-inset);color:var(--hss-ink);font-size:var(--hss-fs-body);font-weight:var(--hss-weight-body);transition:background var(--hss-dur) var(--hss-ease)}
+.hss-mrow:hover{background:var(--hss-hover)}
+.hss-mrow[data-static]{cursor:default}
+.hss-mrow-icon{flex-shrink:0;color:var(--hss-ink-3)}
+.hss-mrow-title{min-width:0;flex:1}
+.hss-mrow-meta{flex-shrink:0;margin-inline-start:auto;color:var(--hss-ink-3);font-family:var(--hss-font-signal);font-size:var(--hss-fs-meta);font-weight:400;white-space:nowrap}
+.hss-mrow-meta[data-op='created']{color:var(--hss-ok)}
+.hss-mrow-meta[data-op='edited']{color:var(--hss-brand-ink)}
+.hss-flag{flex-shrink:0;color:var(--hss-danger);font-family:var(--hss-font-signal);font-size:var(--hss-fs-meta)}
+.hss-tool-track{width:3rem;height:.25rem;flex-shrink:0;overflow:hidden;border-radius:var(--hss-radius-round);background:var(--hss-track)}
+.hss-tool-track > span{display:block;height:100%;border-radius:var(--hss-radius-round);background:var(--hss-ink-3)}
+.hss-hint{display:flex;gap:.5rem;margin-inline:calc(-1 * var(--hss-inset));padding:.625rem var(--hss-inset);border-radius:var(--hss-card-radius);background:var(--hss-control-bg);color:var(--hss-ink-3);font-size:var(--hss-fs-meta);line-height:1.45}
+.hss-hint p{margin:0}
+.hss-hint-icon{flex-shrink:0;margin-top:.0625rem}
+.hss-hint-title{color:var(--hss-ink-2);font-weight:var(--hss-weight-med)}
+.hss-pill{display:inline-flex;height:1.25rem;align-items:center;gap:.3125rem;padding:0 .375rem;border-radius:var(--portal-radius-round, 999px);color:var(--portal-text-tertiary, var(--ui-text-tertiary));font-family:var(--portal-font-signal, inherit);font-size:.6875rem;line-height:1;transition:background var(--portal-motion-fast, 120ms) ease,color var(--portal-motion-fast, 120ms) ease}
+.hss-pill:hover{background:var(--portal-surface-row-hover, color-mix(in srgb, var(--ui-text-primary) 6%, transparent));color:var(--portal-text-primary, var(--ui-text-primary))}
+.hss-pill[data-tone='warn']{color:var(--portal-status-attention, var(--ui-status-warning, var(--ui-yellow)))}
+.hss-pill[data-tone='danger']{color:var(--portal-text-danger, var(--ui-red))}
+.hss-pill .hss-pill-dot{width:.3125rem;height:.3125rem;border-radius:999px;background:var(--portal-surface-brand, var(--ui-accent))}
+@media (prefers-reduced-motion: reduce){
+  .hss-root *,.hss-root *::before,.hss-root *::after,.hss-pill,.hss-pill *{transition:none !important;animation:none !important}
+}
+`
+
+function injectStyles(ctx) {
+  if (typeof document === 'undefined') {
+    return
+  }
+
+  const stale = document.getElementById(STYLE_ID)
+
+  if (stale) {
+    stale.remove()
+  }
+
+  const style = document.createElement('style')
+
+  style.id = STYLE_ID
+  style.textContent = CSS
+  document.head.append(style)
+  ctx.onDispose(() => style.remove())
+}
+
+// ── chrome contributions (titlebar tool, palette, keybind, statusbar) ────────────────────────
+
+function registerChrome(ctx) {
+  let disposeTool = null
+  let disposeCommands = null
+
+  const tool = () => {
+    if (disposeTool) {
+      disposeTool()
+    }
+
+    disposeTool = ctx.register({
+      id: 'titlebar-tool',
+      area: 'titleBar.tools.right',
+      data: {
+        id: 'session-status-tool',
+        actionId: ACTION_ID,
+        active: $open.get(),
+        icon: jsx(Codicon, { name: 'pulse', size: '0.875rem' }),
+        label: ctx.i18n.t('togglePanel'),
+        onSelect: () => togglePanel()
+      }
+    })
+  }
+
+  const commands = () => {
+    if (disposeCommands) {
+      disposeCommands()
+    }
+
+    disposeCommands = ctx.registerMany([
+      {
+        id: 'palette',
+        area: PALETTE_AREA,
+        data: {
+          id: ACTION_ID,
+          action: ACTION_ID,
+          keywords: ['status', 'context', 'materials', 'tokens', 'session'],
+          label: ctx.i18n.t('togglePanel'),
+          run: () => togglePanel()
+        }
+      },
+      {
+        id: 'keybind',
+        area: KEYBINDS_AREA,
+        data: {
+          id: ACTION_ID,
+          category: 'view',
+          defaults: ['mod+shift+y'],
+          label: ctx.i18n.t('togglePanel'),
+          run: () => togglePanel()
+        }
+      }
+    ])
+  }
+
+  tool()
+  commands()
+
+  ctx.register({
+    id: 'statusbar-pill',
+    area: STATUSBAR_AREAS && STATUSBAR_AREAS.right ? STATUSBAR_AREAS.right : 'statusBar.right',
+    order: 40,
+    render: () => jsx(StatusPill, {})
+  })
+
+  // The titlebar tool mirrors the open state; labels follow the active locale.
+  const unlisten = $open.listen(() => tool())
+
+  ctx.onDispose(unlisten)
+
+  if (ctx.i18n && typeof ctx.i18n.onLocaleChange === 'function') {
+    ctx.i18n.onLocaleChange(() => {
+      tool()
+      commands()
+    })
+  }
+
+  ctx.onDispose(() => {
+    if (disposeTool) {
+      disposeTool()
+    }
+
+    if (disposeCommands) {
+      disposeCommands()
+    }
+  })
+}
+
+// ── plugin ───────────────────────────────────────────────────────────────────────────────────
+
+/** The plugin's default export (a `HermesPlugin`). */
+const HermesPlugin = {
+  id: PLUGIN_ID,
+  name: 'Session Status',
+  description: 'Right-rail panel showing live context breakdown and touched conversation materials.',
+  defaultEnabled: true,
+  register(ctx) {
+    pluginCtx = ctx
+    ctx.i18n.register(LOCALES)
+    injectStyles(ctx)
+    registerChrome(ctx)
+
+    for (const type of ['tool.complete', 'message.complete', 'subagent.complete', 'background.complete']) {
+      ctx.onEvent(type, event => scheduleRefresh(event && event.session_id))
+    }
+
+    ctx.onDispose(() => {
+      if (cancelPending) {
+        cancelPending()
+      }
+
+      cancelPending = null
+      pendingIds = null
+      pendingSince = 0
+      hidePanel()
+
+      if (queryClient) {
+        queryClient.removeQueries({ predicate: query => Array.isArray(query.queryKey) && query.queryKey[0] === QK })
+      }
+
+      if (pluginCtx === ctx) {
+        pluginCtx = null
+      }
+    })
+  }
+}
+
+export default HermesPlugin
