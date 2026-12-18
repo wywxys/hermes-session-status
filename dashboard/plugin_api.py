@@ -25,7 +25,7 @@ def _load_materials():
 materials = _load_materials()
 router = APIRouter()
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 @router.get("/health")

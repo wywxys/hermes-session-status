@@ -1,5 +1,7 @@
 # hermes-session-status
 
+![hermes-session-status](./assets/banner.png)
+
 Shows what a Hermes session has touched so far: files, generated media, web
 pages and searches, skills, shell commands, and how many times each tool ran.
 
@@ -7,7 +9,18 @@ pages and searches, skills, shell commands, and how many times each tool ran.
 
 [Install in Hermes](hermes://plugin/install?repo=wywxys/hermes-session-status&enable=1)
 
-Needs Hermes 0.23.0 or newer.
+Needs Hermes 1.0.0 or newer.
+
+## Screenshots
+
+Dark theme (overview & expanded context details):
+
+![Dark overview](./assets/screenshot-dark-overview.png)
+![Dark details](./assets/screenshot-dark-details.png)
+
+Light theme:
+
+![Light overview](./assets/screenshot-light-overview.png)
 
 ## What it records
 
@@ -29,6 +42,11 @@ Data lives in `$HERMES_HOME/plugin-data/session-status/`, one file per session
 100 sessions and up to 200 items per category. It makes no network calls, reads
 no API keys, and registers no tools.
 
+## New in 0.2
+
+- **Clear Session Materials** button: removes the current session's record from disk after an inline confirmation. It calls `DELETE /materials` for that session; other sessions are not touched.
+- **Copy Markdown**: copies the current session's context breakdown and touched materials to the clipboard as Markdown, ready to paste into notes or an issue. Review before sharing, since shell commands are included as recorded.
+
 ## Dashboard API
 
 Mounted at `/api/plugins/session-status/`:
@@ -37,7 +55,7 @@ Mounted at `/api/plugins/session-status/`:
 | --- | --- |
 | `GET /health` | liveness check |
 | `GET /materials?session_id=&stored_session_id=` | recorded materials for a session |
-| `DELETE /materials?session_id=` | clear one session's record |
+| `DELETE /materials?session_id=` | clear one session's record; returns `{"ok": true, "cleared": true}`, or `cleared: false` if the ID has no record. `session_id` is required |
 
 ## Develop
 

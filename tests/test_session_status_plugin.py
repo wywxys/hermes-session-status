@@ -53,7 +53,7 @@ def test_plugin_yaml():
     yaml = pytest.importorskip("hermes_yaml")
     data = yaml.safe_load((ROOT / "plugin.yaml").read_text())
     assert data["name"] == "session-status"
-    assert data["version"] == "0.1.0"
+    assert data["version"] == "0.2.0"
     assert data["author"] == "Yashan Xiang (@wywxys)"
     assert data["license"] == "MIT"
     assert data["requires_hermes"] == ">=1.0.0"
@@ -349,7 +349,7 @@ def test_api_router_exports():
 def test_api_health(client):
     r = client.get("/api/plugins/session-status/health")
     assert r.status_code == 200
-    assert r.json() == {"ok": True, "plugin": "session-status", "version": "0.1.0"}
+    assert r.json() == {"ok": True, "plugin": "session-status", "version": "0.2.0"}
 
 
 def test_api_materials_empty(client):
@@ -397,3 +397,46 @@ def test_api_path_traversal_ids(client, store, sid):
 def test_api_rejects_oversized_ids(client):
     r = client.get("/api/plugins/session-status/materials", params={"session_id": "x" * 600})
     assert r.status_code == 422
+
+
+def test_api_delete_only_clears_requested_session(client, store):
+    store.record_tool_call("a", "read_file", {"path": "/a"})
+    store.record_tool_call("b", "read_file", {"path": "/b"})
+    r = client.delete("/api/plugins/session-status/materials", params={"session_id": "a"})
+    assert r.json() == {"ok": True, "cleared": True}
+    assert store.load("a")["files"] == []
+    assert store.load("b")["files"][0]["path"] == "/b"
+    assert not store.path_for("a").exists()
+    assert store.path_for("b").exists()
+
+
+def test_api_delete_unknown_id_is_harmless(client, store):
+    store.record_tool_call("keep", "read_file", {"path": "/a"})
+    r = client.delete("/api/plugins/session-status/materials", params={"session_id": "never-seen"})
+    assert r.status_code == 200
+    assert r.json() == {"ok": True, "cleared": False}
+    assert store.load("keep")["files"][0]["path"] == "/a"
+
+
+def test_api_delete_missing_or_empty_id(client, store):
+    store.record_tool_call("keep", "read_file", {"path": "/a"})
+    url = "/api/plugins/session-status/materials"
+    assert client.delete(url).status_code == 422
+    r = client.delete(url, params={"session_id": ""})
+    assert r.status_code == 200 and r.json()["cleared"] is False
+    assert store.load("keep")["files"][0]["path"] == "/a"
+
+
+def test_api_delete_oversized_id_rejected(client):
+    r = client.delete("/api/plugins/session-status/materials", params={"session_id": "x" * 600})
+    assert r.status_code == 422
+
+
+def test_api_delete_then_record_again(client, store):
+    url = "/api/plugins/session-status/materials"
+    store.record_tool_call("s", "read_file", {"path": "/a"})
+    assert client.delete(url, params={"session_id": "s"}).json()["cleared"] is True
+    store.record_tool_call("s", "read_file", {"path": "/b"})
+    got = client.get(url, params={"session_id": "s"}).json()
+    assert [f["path"] for f in got["files"]] == ["/b"]
+    assert got["total_tool_calls"] == 1

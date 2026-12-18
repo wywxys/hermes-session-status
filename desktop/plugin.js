@@ -1,7 +1,8 @@
 /**
- * Session Status — right-rail panel for the focused chat: live status, the context window
+ * Session Status v0.2.0 — right-rail panel for the focused chat: live status, the context window
  * (share bar, two-group ledger, context files, telemetry) and the materials the conversation
- * touched (files, outputs, web, skills, shell, tools).
+ * touched (files, outputs, web, skills, shell, tools). v0.2.0 adds a Markdown summary export
+ * (clipboard) and an inline two-step "clear session materials" action.
  *
  * Plain ESM, no build step: UI is written with `jsx`/`jsxs` from `react/jsx-runtime`, and the
  * only imports are `@hermes/plugin-sdk`, `react` and `react/jsx-runtime`. Every read goes
@@ -48,6 +49,8 @@ const OVERVIEW_CATEGORIES = ['files', 'outputs', 'web', 'skills']
 const OP_PRIORITY = ['created', 'edited', 'read', 'searched']
 const ALL_PREVIEW_ROWS = 3
 const COPIED_MS = 1500
+const SUMMARY_COPIED_MS = 1800
+const CLEARED_MS = 1800
 const REFRESH_DEBOUNCE_MS = 900
 const REFRESH_MAX_WAIT_MS = 4000
 const BUSY_POLL_MS = 8000
@@ -106,6 +109,12 @@ const LOCALES = {
     noSession: "Open or start a chat to see its status, context window and materials.",
     pythonHintTitle: "Live materials are off",
     pythonHint: "Enable the Session Status Python half to record Files, Web, Skills, Shell and Tools. Context window, live status and Artifacts keep working without it.",
+    copyMarkdown: "Copy Markdown summary",
+    copiedMarkdown: "Summary copied",
+    clearMaterials: "Clear session materials",
+    confirmClear: "Confirm clear",
+    cancelClear: "Cancel",
+    clearedMaterials: "Materials cleared",
     categories: { conversation: "Conversation", mcp: "MCP", memory: "Memory", rules: "Rules", skills: "Skills", subagent_definitions: "Subagent definitions", system_prompt: "System prompt", tool_definitions: "Tool definitions" }
   },
   "zh": {
@@ -159,6 +168,12 @@ const LOCALES = {
     noSession: "打开或新建一个聊天，即可查看其状态、上下文窗口和资料。",
     pythonHintTitle: "实时资料记录未开启",
     pythonHint: "启用 Session Status 的 Python 部分即可记录文件、网页、技能、Shell 和工具。上下文窗口、实时状态和产出物（Artifacts）不依赖它，照常可用。",
+    copyMarkdown: "复制 Markdown 摘要",
+    copiedMarkdown: "摘要已复制",
+    clearMaterials: "清除会话资料",
+    confirmClear: "确认清除",
+    cancelClear: "取消",
+    clearedMaterials: "资料已清除",
     categories: { conversation: "对话", mcp: "MCP", memory: "记忆", rules: "规则", skills: "技能", subagent_definitions: "子代理定义", system_prompt: "系统提示词", tool_definitions: "工具定义" }
   },
   "zh-hant": {
@@ -212,6 +227,12 @@ const LOCALES = {
     noSession: "開啟或新增對話，即可查看其狀態、上下文視窗與資料。",
     pythonHintTitle: "即時資料記錄未開啟",
     pythonHint: "啟用 Session Status 的 Python 部分即可記錄檔案、網頁、技能、Shell 與工具。上下文視窗、即時狀態與產出物（Artifacts）不需要它，照常可用。",
+    copyMarkdown: "複製 Markdown 摘要",
+    copiedMarkdown: "摘要已複製",
+    clearMaterials: "清除對話資料",
+    confirmClear: "確認清除",
+    cancelClear: "取消",
+    clearedMaterials: "資料已清除",
     categories: { conversation: "對話", mcp: "MCP", memory: "記憶", rules: "規則", skills: "技能", subagent_definitions: "子代理定義", system_prompt: "系統提示詞", tool_definitions: "工具定義" }
   },
   "ja": {
@@ -265,6 +286,12 @@ const LOCALES = {
     noSession: "チャットを開くか新しく始めると、ステータス、コンテキストウィンドウ、資料が表示されます。",
     pythonHintTitle: "ライブ資料の記録はオフです",
     pythonHint: "Session Status の Python 側を有効にすると、ファイル、ウェブ、スキル、シェル、ツールが記録されます。コンテキストウィンドウ、ライブステータス、アーティファクトはそのまま使えます。",
+    copyMarkdown: "Markdown サマリーをコピー",
+    copiedMarkdown: "サマリーをコピーしました",
+    clearMaterials: "セッションの資料を消去",
+    confirmClear: "消去する",
+    cancelClear: "キャンセル",
+    clearedMaterials: "資料を消去しました",
     categories: { conversation: "会話", mcp: "MCP", memory: "メモリ", rules: "ルール", skills: "スキル", subagent_definitions: "サブエージェント定義", system_prompt: "システムプロンプト", tool_definitions: "ツール定義" }
   },
   "ar": {
@@ -318,6 +345,12 @@ const LOCALES = {
     noSession: "افتح محادثة أو ابدأ واحدة لعرض حالتها ونافذة السياق ومواردها.",
     pythonHintTitle: "تسجيل الموارد المباشر متوقف",
     pythonHint: "فعّل جزء Python من Session Status لتسجيل الملفات والويب والمهارات وShell والأدوات. تبقى نافذة السياق والحالة المباشرة والمخرجات (Artifacts) تعمل بدونه.",
+    copyMarkdown: "نسخ ملخص Markdown",
+    copiedMarkdown: "تم نسخ الملخص",
+    clearMaterials: "مسح موارد الجلسة",
+    confirmClear: "تأكيد المسح",
+    cancelClear: "إلغاء",
+    clearedMaterials: "تم مسح الموارد",
     categories: { conversation: "المحادثة", mcp: "MCP", memory: "الذاكرة", rules: "القواعد", skills: "المهارات", subagent_definitions: "تعريفات الوكلاء الفرعيين", system_prompt: "موجّه النظام", tool_definitions: "تعريفات الأدوات" }
   },
   "ru": {
@@ -371,6 +404,12 @@ const LOCALES = {
     noSession: "Откройте или начните чат, чтобы увидеть его статус, окно контекста и материалы.",
     pythonHintTitle: "Запись материалов выключена",
     pythonHint: "Включите Python-часть Session Status, чтобы записывать файлы, веб, навыки, Shell и инструменты. Окно контекста, живой статус и артефакты работают и без неё.",
+    copyMarkdown: "Копировать сводку в Markdown",
+    copiedMarkdown: "Сводка скопирована",
+    clearMaterials: "Очистить материалы сессии",
+    confirmClear: "Подтвердить очистку",
+    cancelClear: "Отмена",
+    clearedMaterials: "Материалы очищены",
     categories: { conversation: "Диалог", mcp: "MCP", memory: "Память", rules: "Правила", skills: "Навыки", subagent_definitions: "Определения субагентов", system_prompt: "Системный промпт", tool_definitions: "Определения инструментов" }
   },
   "fr": {
@@ -424,6 +463,12 @@ const LOCALES = {
     noSession: "Ouvrez ou démarrez une discussion pour voir son état, sa fenêtre de contexte et ses contenus.",
     pythonHintTitle: "Enregistrement des contenus désactivé",
     pythonHint: "Activez la partie Python de Session Status pour enregistrer fichiers, web, compétences, shell et outils. La fenêtre de contexte, le statut en direct et les artefacts fonctionnent sans elle.",
+    copyMarkdown: "Copier le résumé Markdown",
+    copiedMarkdown: "Résumé copié",
+    clearMaterials: "Effacer les contenus de la session",
+    confirmClear: "Confirmer l’effacement",
+    cancelClear: "Annuler",
+    clearedMaterials: "Contenus effacés",
     categories: { conversation: "Conversation", mcp: "MCP", memory: "Mémoire", rules: "Règles", skills: "Skills", subagent_definitions: "Définitions de sous-agents", system_prompt: "Invite système", tool_definitions: "Définitions d'outils" }
   },
   "de": {
@@ -477,6 +522,12 @@ const LOCALES = {
     noSession: "Öffne oder starte einen Chat, um Status, Kontextfenster und Materialien zu sehen.",
     pythonHintTitle: "Live-Materialien sind aus",
     pythonHint: "Aktiviere den Python-Teil von Session Status, um Dateien, Web, Skills, Shell und Tools aufzuzeichnen. Kontextfenster, Live-Status und Artefakte funktionieren auch ohne ihn.",
+    copyMarkdown: "Markdown-Zusammenfassung kopieren",
+    copiedMarkdown: "Zusammenfassung kopiert",
+    clearMaterials: "Sitzungsmaterialien löschen",
+    confirmClear: "Löschen bestätigen",
+    cancelClear: "Abbrechen",
+    clearedMaterials: "Materialien gelöscht",
     categories: { conversation: "Konversation", mcp: "MCP", memory: "Memory", rules: "Regeln", skills: "Skills", subagent_definitions: "Subagent-Definitionen", system_prompt: "System-Prompt", tool_definitions: "Tool-Definitionen" }
   },
   "es": {
@@ -530,6 +581,12 @@ const LOCALES = {
     noSession: "Abre o inicia un chat para ver su estado, su ventana de contexto y sus materiales.",
     pythonHintTitle: "El registro de materiales está desactivado",
     pythonHint: "Activa la parte de Python de Session Status para registrar archivos, web, habilidades, shell y herramientas. La ventana de contexto, el estado en vivo y los artefactos siguen funcionando sin ella.",
+    copyMarkdown: "Copiar resumen en Markdown",
+    copiedMarkdown: "Resumen copiado",
+    clearMaterials: "Borrar materiales de la sesión",
+    confirmClear: "Confirmar borrado",
+    cancelClear: "Cancelar",
+    clearedMaterials: "Materiales borrados",
     categories: { conversation: "Conversación", mcp: "MCP", memory: "Memoria", rules: "Reglas", skills: "Skills", subagent_definitions: "Definiciones de subagente", system_prompt: "Prompt del sistema", tool_definitions: "Definiciones de herramientas" }
   }
 }
@@ -647,6 +704,9 @@ function previewKindFor(path) {
 
 const primaryOp = ops => OP_PRIORITY.find(op => ops.includes(op)) || ops[0] || 'read'
 
+const OP_KEYS = { created: 'opCreated', edited: 'opEdited', read: 'opRead', searched: 'opSearched' }
+const opLabelFor = (t, op) => (OP_KEYS[op] ? t(OP_KEYS[op]) : op)
+
 // ── context ledger (ported from the core status pane) ────────────────────────────────────────
 
 function computeLedger(breakdown, usage) {
@@ -757,6 +817,173 @@ function normalizeMaterials(raw) {
         value: str(item.value)
       }))
   }
+}
+
+// ── markdown summary (pure, client side) ─────────────────────────────────────────────────────
+
+/** Inline code span that survives backticks inside the value. */
+function mdCode(value) {
+  const text = str(value).replace(/\r?\n+/g, ' ').trim()
+  const runs = text.match(/`+/g) || []
+  const fence = '`'.repeat(runs.reduce((max, run) => Math.max(max, run.length), 0) + 1)
+  const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : ''
+
+  return `${fence}${pad}${text}${pad}${fence}`
+}
+
+const mdText = value => str(value).replace(/\r?\n+/g, ' ').replace(/([\\`*_[\]<>|])/g, '\\$1').trim()
+
+function mdLink(label, url) {
+  const href = new URL(url).href.replace(/\(/g, '%28').replace(/\)/g, '%29')
+
+  return `[${mdText(label) || href}](${href})`
+}
+
+/** Outputs as the Materials card lists them: artifacts first, then recorded media (deduped). */
+function outputEntries(artifacts, media) {
+  const rows = arr(artifacts).map(record => ({ kind: 'artifact', title: str(record.title) || str(record.id), path: '' }))
+  const seen = new Set()
+
+  for (const item of arr(media)) {
+    if (seen.has(item.path)) {
+      continue
+    }
+
+    seen.add(item.path)
+
+    if (item.remote && !isHttp(item.path)) {
+      continue
+    }
+
+    rows.push({ kind: item.kind, title: item.name, path: item.path })
+  }
+
+  return rows
+}
+
+/**
+ * A crisp Markdown summary of the focused chat: identity, context window (with the category
+ * breakdown when it has loaded) and every recorded material. Labels follow the active locale.
+ */
+function buildMarkdownSummary(t, data) {
+  const { ledger, materials } = data
+  const lines = [`# ${t('heading')}`, '']
+  const sessionId = data.storedId || data.runtimeId
+
+  lines.push(`- **Session ID:** ${sessionId ? mdCode(sessionId) : '—'}`)
+
+  if (data.runtimeId && data.storedId && data.runtimeId !== data.storedId) {
+    lines.push(`- **Runtime ID:** ${mdCode(data.runtimeId)}`)
+  }
+
+  lines.push(`- **Model:** ${data.model ? mdCode(data.model) : '—'}`)
+
+  if (data.owner.profile) {
+    lines.push(`- **Profile:** ${mdText(data.owner.profile)}`)
+  }
+
+  if (data.cwd) {
+    lines.push(`- **Folder:** ${mdCode(data.cwd)}`)
+  }
+
+  lines.push('', `## ${t('contextTitle')}`, '')
+
+  if (ledger.used > 0 || ledger.limit > 0) {
+    const approx = ledger.estimated ? '~' : ''
+    const ratioText = ledger.limit > 0 ? `${approx}${fmt(ledger.used)} / ${fmt(ledger.limit)}` : `${approx}${fmt(ledger.used)}`
+    const percentText = ledger.limit > 0 ? ` (${approx}${Math.round(ledger.percent)}%)` : ''
+
+    lines.push(`- **Used:** ${ratioText}${percentText}${ledger.estimated ? ` — ${t('estimatedNote')}` : ''}`)
+
+    if (ledger.limit > 0) {
+      lines.push(`- **${t('freeSpace')}:** ${fmt(ledger.freeTokens)}`)
+    }
+
+    if (ledger.segments.length > 0) {
+      lines.push('', `| ${t('contextTitle')} | Tokens | % |`, '| --- | ---: | ---: |')
+
+      for (const segment of ledger.segments) {
+        lines.push(`| ${mdText(categoryLabel(t, segment))} | ~${fmt(segment.tokens)} | ${pct(segment.shareOfUsed)} |`)
+      }
+    }
+  } else {
+    lines.push(`_${t('contextEmpty')}_`)
+  }
+
+  const outputs = outputEntries(data.artifacts, materials.media)
+  const sections = []
+
+  if (materials.files.length > 0) {
+    sections.push([
+      t('files'),
+      materials.files.map(file => {
+        const ops = file.actions.length ? file.actions : [primaryOp(file.actions)]
+
+        return `- ${mdCode(file.path)} — ${ops.map(op => opLabelFor(t, op)).join(', ')}`
+      })
+    ])
+  }
+
+  if (outputs.length > 0) {
+    sections.push([
+      t('outputs'),
+      outputs.map(row =>
+        row.path
+          ? isHttp(row.path)
+            ? `- ${mdLink(row.title, row.path)}`
+            : `- ${mdText(row.title)} — ${mdCode(row.path)}`
+          : `- ${mdText(row.title)} (artifact)`
+      )
+    ])
+  }
+
+  if (materials.web.length > 0) {
+    sections.push([
+      t('web'),
+      materials.web.map(row => {
+        const calls = row.calls > 1 ? ` ×${row.calls}` : ''
+
+        return row.kind === 'url' ? `- ${mdLink(row.label, row.value)}${calls}` : `- 🔍 ${mdText(row.label || row.value)}${calls}`
+      })
+    ])
+  }
+
+  if (materials.skills.length > 0) {
+    sections.push([
+      t('skills'),
+      materials.skills.map(skill => `- ${mdCode(skill.name)} — ${skill.action === 'managed' ? t('opEdited') : t('opRead')}`)
+    ])
+  }
+
+  if (materials.shell.length > 0) {
+    sections.push([
+      t('shell'),
+      materials.shell.map(row => `- ${mdCode(row.raw)}${row.interrupted ? ' (interrupted)' : row.error ? ' (error)' : ''}`)
+    ])
+  }
+
+  if (materials.tools.length > 0) {
+    sections.push([
+      t('tools'),
+      materials.tools.map(tool => `- ${mdCode(tool.name)} — ${tool.calls}${tool.errors > 0 ? ` (${tool.errors} errors)` : ''}`)
+    ])
+  }
+
+  lines.push('', `## ${t('materials')}`, '')
+
+  if (materials.turns > 0 || materials.totalToolCalls > 0) {
+    lines.push(`- **Turns:** ${materials.turns} · **Tool calls:** ${materials.totalToolCalls}`, '')
+  }
+
+  if (sections.length === 0) {
+    lines.push(`_${data.materialsOffline ? t('pythonHintTitle') : t('emptyFresh')}_`)
+  }
+
+  for (const [title, rows] of sections) {
+    lines.push(`### ${title} (${rows.length})`, '', ...rows, '')
+  }
+
+  return `${lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`
 }
 
 // ── gateway routing ──────────────────────────────────────────────────────────────────────────
@@ -972,6 +1199,8 @@ function useSessionStatus(ctx) {
     staleTime: 4000
   })
 
+  const materialsKey = useMemo(() => [QK, 'materials', runtimeId || '', storedId || ''], [runtimeId, storedId])
+
   const materialsQuery = useQuery({
     enabled: Boolean(runtimeId || storedId),
     queryFn: async () => {
@@ -985,7 +1214,7 @@ function useSessionStatus(ctx) {
 
       return normalizeMaterials(await ctx.rest(`/materials?${params.toString()}`, { timeoutMs: 8000 }))
     },
-    queryKey: [QK, 'materials', runtimeId || '', storedId || ''],
+    queryKey: materialsKey,
     refetchInterval: busy && visible ? BUSY_POLL_MS : false,
     refetchOnWindowFocus: false,
     retry: false,
@@ -1020,6 +1249,19 @@ function useSessionStatus(ctx) {
     void refetchMaterials()
   }, [refetchBreakdown, refetchMaterials])
 
+  /** DELETE the recorded materials for the focused chat (runtime and stored ids), then reset. */
+  const clearMaterials = useCallback(async () => {
+    const ids = [...new Set([runtimeId, storedId].map(str).filter(Boolean))]
+
+    for (const id of ids) {
+      await ctx.rest(`/materials?session_id=${encodeURIComponent(id)}`, { method: 'DELETE', timeoutMs: 8000 })
+    }
+
+    if (queryClient) {
+      queryClient.setQueryData(materialsKey, EMPTY_MATERIALS)
+    }
+  }, [ctx, materialsKey, runtimeId, storedId])
+
   const ledger = useMemo(() => computeLedger(breakdownQuery.data || null, usage || null), [breakdownQuery.data, usage])
 
   const artifacts = useMemo(() => {
@@ -1045,6 +1287,7 @@ function useSessionStatus(ctx) {
     artifacts,
     breakdownLoading: breakdownQuery.isFetching,
     busy,
+    clearMaterials,
     cwd,
     ledger,
     loading: breakdownQuery.isFetching || materialsQuery.isFetching,
@@ -1120,6 +1363,44 @@ function PanelBody({ ctx }) {
   const hasSession = Boolean(data.runtimeId || data.storedId)
   const folder = data.cwd ? baseName(data.cwd) : t('detached')
   const metaParts = [data.model, folder, data.owner.profile || 'default'].filter(Boolean)
+  const [summaryCopied, setSummaryCopied] = useState(false)
+  const copyTimer = useRef(null)
+
+  useEffect(
+    () => () => {
+      if (copyTimer.current) {
+        clearTimeout(copyTimer.current)
+      }
+    },
+    []
+  )
+
+  const copySummary = () => {
+    let markdown
+
+    try {
+      markdown = buildMarkdownSummary(t, data)
+    } catch {
+      host.notify({ kind: 'error', message: t('copyMarkdown') })
+
+      return
+    }
+
+    Promise.resolve(writeClipboardText(markdown))
+      .then(() => {
+        setSummaryCopied(true)
+
+        if (copyTimer.current) {
+          clearTimeout(copyTimer.current)
+        }
+
+        copyTimer.current = setTimeout(() => {
+          copyTimer.current = null
+          setSummaryCopied(false)
+        }, SUMMARY_COPIED_MS)
+      })
+      .catch(() => host.notify({ kind: 'error', message: t('copyMarkdown') }))
+  }
 
   return jsxs('section', {
     'aria-label': t('panelLabel'),
@@ -1139,6 +1420,12 @@ function PanelBody({ ctx }) {
                   jsx('span', { 'aria-hidden': true, className: 'hss-status-dot', 'data-status': data.status }),
                   jsx('span', { children: statusLabel(t, data.status) })
                 ]
+              }),
+              jsx(IconButton, {
+                disabled: !hasSession,
+                label: summaryCopied ? t('copiedMarkdown') : t('copyMarkdown'),
+                onClick: copySummary,
+                children: jsx(Codicon, { name: summaryCopied ? 'check' : 'markdown', size: '0.875rem' })
               }),
               jsx(IconButton, {
                 disabled: !hasSession || data.loading,
@@ -1432,6 +1719,8 @@ function MaterialsSection({ data }) {
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [copied, setCopied] = useState(null)
+  // idle → confirm → clearing → cleared (→ idle). Inline two-step, no native dialog.
+  const [clearState, setClearState] = useState('idle')
   const searchRef = useRef(null)
   const life = useRef({ alive: true, generation: 0, timer: null })
   const { artifacts, materials, cwd, owner, runtimeId, storedId } = data
@@ -1448,8 +1737,48 @@ function MaterialsSection({ data }) {
       if (state.timer) {
         clearTimeout(state.timer)
       }
+
+      if (state.clearTimer) {
+        clearTimeout(state.clearTimer)
+      }
     }
   }, [])
+
+  const confirmClear = () => {
+    const state = life.current
+
+    setClearState('clearing')
+
+    Promise.resolve()
+      .then(() => data.clearMaterials())
+      .then(() => {
+        if (!state.alive) {
+          return
+        }
+
+        setFilter('all')
+        setQuery('')
+        setSearchOpen(false)
+        setCopied(null)
+        setClearState('cleared')
+
+        if (state.clearTimer) {
+          clearTimeout(state.clearTimer)
+        }
+
+        state.clearTimer = setTimeout(() => {
+          state.clearTimer = null
+          setClearState('idle')
+        }, CLEARED_MS)
+      })
+      .catch(error => {
+        if (state.alive) {
+          setClearState('idle')
+        }
+
+        host.notify({ kind: 'error', title: t('clearMaterials'), message: str(error && error.message) })
+      })
+  }
 
   const cannotPreview = useCallback(
     message => host.notify({ kind: 'warning', title: t('cannotPreview'), message: str(message) }),
@@ -1575,6 +1904,48 @@ function MaterialsSection({ data }) {
   }
 
   const total = CATEGORIES.reduce((sum, key) => sum + totals[key], 0)
+  const recorded =
+    materials.files.length + materials.media.length + materials.web.length + materials.skills.length + materials.shell.length + materials.tools.length
+  const canClear = data.materialsReady && !data.materialsOffline && recorded > 0
+  const clearing = clearState === 'clearing'
+
+  const clearControls =
+    clearState === 'cleared'
+      ? jsxs('span', {
+          'aria-live': 'polite',
+          className: 'hss-clear-feedback',
+          role: 'status',
+          children: [jsx(Codicon, { name: 'check', size: '0.75rem' }), jsx('span', { children: t('clearedMaterials') })]
+        })
+      : clearState === 'confirm' || clearing
+        ? jsxs('span', {
+            'aria-label': t('clearMaterials'),
+            className: 'hss-confirm',
+            role: 'group',
+            children: [
+              jsx('button', {
+                className: 'hss-confirm-btn',
+                'data-tone': 'danger',
+                disabled: clearing,
+                onClick: confirmClear,
+                type: 'button',
+                children: clearing ? t('loading') : t('confirmClear')
+              }),
+              jsx('button', {
+                className: 'hss-confirm-btn',
+                disabled: clearing,
+                onClick: () => setClearState('idle'),
+                type: 'button',
+                children: t('cancelClear')
+              })
+            ]
+          })
+        : canClear &&
+          jsx(IconButton, {
+            label: t('clearMaterials'),
+            onClick: () => setClearState('confirm'),
+            children: jsx(Codicon, { name: 'clear-all', size: '0.875rem' })
+          })
   const present = CATEGORIES.filter(key => totals[key] > 0)
   const activeFilter = filter === 'all' || present.includes(filter) ? filter : 'all'
   const overviewPresent = OVERVIEW_CATEGORIES.filter(key => rows[key].length > 0)
@@ -1618,7 +1989,7 @@ function MaterialsSection({ data }) {
     })
   }
 
-  const opLabel = op => ({ created: t('opCreated'), edited: t('opEdited'), read: t('opRead'), searched: t('opSearched') })[op] || op
+  const opLabel = op => opLabelFor(t, op)
   const icon = (name, size = '1rem', className = 'hss-mrow-icon') => jsx(Codicon, { className, name, size })
 
   const renderRows = (key, limit) => {
@@ -1826,20 +2197,30 @@ function MaterialsSection({ data }) {
               total > 0 && jsx('span', { className: 'hss-count-pill hss-num', children: String(total) })
             ]
           }),
-          total > 0 &&
-            jsx(IconButton, {
-              active: searchOpen,
-              label: t('searchPlaceholder'),
-              onClick: toggleSearch,
-              children: jsx(Codicon, { name: 'search', size: '0.875rem' })
-            })
+          jsxs('span', {
+            className: 'hss-section-actions',
+            children: [
+              clearControls,
+              total > 0 &&
+                clearState === 'idle' &&
+                jsx(IconButton, {
+                  active: searchOpen,
+                  label: t('searchPlaceholder'),
+                  onClick: toggleSearch,
+                  children: jsx(Codicon, { name: 'search', size: '0.875rem' })
+                })
+            ]
+          })
         ]
       }),
       total === 0
         ? !data.materialsOffline &&
           jsx('div', {
             className: 'hss-card',
-            children: jsx('p', { className: 'hss-muted', children: data.materialsReady ? t('emptyFresh') : t('loading') })
+            children: jsx('p', {
+              className: 'hss-muted',
+              children: clearState === 'cleared' ? t('clearedMaterials') : data.materialsReady ? t('emptyFresh') : t('loading')
+            })
           })
         : jsxs('div', {
             className: 'hss-stack',
@@ -1981,6 +2362,13 @@ const CSS = `
 .hss-section{display:flex;min-width:0;flex-direction:column;gap:.5rem}
 .hss-section-head{display:flex;min-width:0;align-items:center;justify-content:space-between;gap:.5rem;margin:0;padding:.125rem 0;color:var(--hss-ink-label);font-size:var(--hss-fs-label);line-height:1.25}
 .hss-section-lead{display:inline-flex;min-width:0;align-items:center;gap:.4375rem}
+.hss-section-actions{display:inline-flex;flex-shrink:0;align-items:center;gap:.25rem}
+.hss-confirm{display:inline-flex;align-items:center;gap:.25rem}
+.hss-confirm-btn{display:inline-flex;height:1.5rem;align-items:center;padding:0 .5rem;border-radius:var(--hss-radius-round);background:var(--hss-control-bg);color:var(--hss-ink-2);font-size:var(--hss-fs-meta);font-weight:var(--hss-weight-med);line-height:1;white-space:nowrap;transition:background var(--hss-dur) var(--hss-ease),color var(--hss-dur) var(--hss-ease)}
+.hss-confirm-btn:hover:not(:disabled){background:var(--hss-hover);color:var(--hss-ink)}
+.hss-confirm-btn[data-tone='danger']{background:color-mix(in srgb, var(--hss-danger) 14%, transparent);color:var(--hss-danger)}
+.hss-confirm-btn[data-tone='danger']:hover:not(:disabled){background:color-mix(in srgb, var(--hss-danger) 22%, transparent);color:var(--hss-danger)}
+.hss-clear-feedback{display:inline-flex;align-items:center;gap:.25rem;color:var(--hss-ok);font-size:var(--hss-fs-meta)}
 .hss-count-pill{display:inline-flex;align-items:center;padding:.0625rem .4375rem;border-radius:var(--hss-radius-round);background:var(--hss-brand-soft);color:var(--hss-brand-ink);font-family:var(--hss-font-signal);font-size:var(--hss-fs-meta);font-weight:400;line-height:1.25}
 .hss-card{display:flex;min-width:0;flex-direction:column;margin-inline:calc(-1 * var(--hss-inset));padding:.375rem var(--hss-inset);overflow:clip;border-radius:var(--hss-card-radius);background:var(--hss-card-bg)}
 .hss-card-pad{padding:.875rem var(--hss-inset);gap:.75rem}

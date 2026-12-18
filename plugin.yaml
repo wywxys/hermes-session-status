@@ -1,5 +1,5 @@
 name: session-status
-version: "0.1.0"
+version: "0.2.0"
 description: >-
   Session status panel data for the Hermes dashboard and desktop app. For each
   session it records the file paths, URLs, search queries, skill names, shell
