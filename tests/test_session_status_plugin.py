@@ -56,7 +56,7 @@ def test_plugin_yaml():
     assert data["version"] == "0.1.0"
     assert data["author"] == "Yashan Xiang (@wywxys)"
     assert data["license"] == "MIT"
-    assert data["requires_hermes"] == ">=0.23.0"
+    assert data["requires_hermes"] == ">=1.0.0"
     assert data["provides_tools"] == []
     assert data["requires_env"] == []
     assert data["provides_hooks"] == ["on_session_start", "post_tool_call"]
