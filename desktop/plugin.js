@@ -3565,7 +3565,7 @@ const CSS = `
 .hss-icon-btn:hover:not(:disabled),.hss-icon-btn[aria-pressed='true']{background:var(--hss-hover);color:var(--hss-ink)}
 .hss-section{display:flex;min-width:0;flex-direction:column;gap:.5rem}
 .hss-section-head{display:flex;min-width:0;align-items:center;justify-content:space-between;gap:.5rem;margin:0;padding:.125rem 0;color:var(--hss-ink-label);font-size:var(--hss-fs-label);line-height:1.25}
-.hss-section-lead{display:inline-flex;min-width:0;align-items:center;gap:.4375rem}
+.hss-section-lead{display:inline-flex;min-width:0;align-items:center;gap:.5rem}
 .hss-section-actions{display:inline-flex;flex-shrink:0;align-items:center;gap:.25rem}
 .hss-confirm{display:inline-flex;align-items:center;gap:.25rem}
 .hss-confirm-btn{display:inline-flex;height:1.5rem;align-items:center;padding:0 .5rem;border-radius:var(--hss-radius-round);background:var(--hss-control-bg);color:var(--hss-ink-2);font-size:var(--hss-fs-meta);font-weight:var(--hss-weight-med);line-height:1;white-space:nowrap;transition:background var(--hss-dur) var(--hss-ease),color var(--hss-dur) var(--hss-ease)}
@@ -3577,8 +3577,8 @@ const CSS = `
 .hss-card{display:flex;min-width:0;flex-direction:column;margin-inline:calc(-1 * var(--hss-inset));padding:.375rem var(--hss-inset);overflow:clip;border-radius:var(--hss-card-radius);background:var(--hss-card-bg)}
 .hss-card-pad{padding:.875rem var(--hss-inset);gap:.75rem}
 .hss-muted{margin:0;padding:.375rem 0;color:var(--hss-ink-3);font-size:var(--hss-fs-body);line-height:1.45}
-.hss-context-hero{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem}
-.hss-context-figure{display:inline-flex;min-width:0;align-items:baseline;gap:.5rem}
+.hss-context-hero{display:flex;align-items:baseline;justify-content:space-between;gap:.625rem}
+.hss-context-figure{display:inline-flex;min-width:0;align-items:baseline;gap:.75rem}
 .hss-context-pct{color:var(--hss-ink);font-family:var(--hss-font-display);font-size:1.5rem;font-weight:var(--hss-weight-med);letter-spacing:-.02em;line-height:1.05}
 .hss-context-ratio{color:var(--hss-ink-3);font-family:var(--hss-font-signal);font-size:var(--hss-fs-meta)}
 .hss-disclosure-btn{display:inline-flex;flex-shrink:0;align-items:center;gap:.25rem;padding:.25rem .5rem;margin-inline-end:-.5rem;border-radius:var(--hss-radius-control);color:var(--hss-ink-2);font-size:var(--hss-fs-meta);transition:background var(--hss-dur) var(--hss-ease),color var(--hss-dur) var(--hss-ease)}
