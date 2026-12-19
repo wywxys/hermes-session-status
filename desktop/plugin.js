@@ -118,6 +118,8 @@ const LOCALES = {
     cancelClear: "Cancel",
     clearedMaterials: "Materials cleared",
     cacheTitle: "Cache & MCP schema",
+    latestHit: "Latest call",
+    latestHitTip: "Cache hit rate of the most recent API call (the Context card above shows the session-wide cumulative rate)",
     schemaTokens: "Schema tokens",
     terminalWait: "Terminal wait",
     dropAlert: "Cache dropped",
@@ -199,6 +201,8 @@ const LOCALES = {
     cancelClear: "取消",
     clearedMaterials: "资料已清除",
     cacheTitle: "缓存与 MCP Schema",
+    latestHit: "最新调用",
+    latestHitTip: "最近一次 API 请求的即时缓存命中率（上方上下文卡片显示整场对话的累计命中率）",
     schemaTokens: "Schema 令牌",
     terminalWait: "终端等待",
     dropAlert: "缓存下降",
@@ -280,6 +284,8 @@ const LOCALES = {
     cancelClear: "取消",
     clearedMaterials: "資料已清除",
     cacheTitle: "快取與 MCP Schema",
+    latestHit: "最新呼叫",
+    latestHitTip: "最近一次 API 請求的即時快取命中率（上方上下文卡片顯示整場對話的累計命中率）",
     schemaTokens: "Schema 權杖",
     terminalWait: "終端等待",
     dropAlert: "快取下降",
@@ -361,6 +367,8 @@ const LOCALES = {
     cancelClear: "キャンセル",
     clearedMaterials: "資料を消去しました",
     cacheTitle: "キャッシュと MCP スキーマ",
+    latestHit: "直近の呼び出し",
+    latestHitTip: "直近の API 呼び出しのキャッシュヒット率（上のコンテキストカードはセッション全体の累計率）",
     schemaTokens: "スキーマトークン",
     terminalWait: "ターミナル待ち",
     dropAlert: "キャッシュ低下",
@@ -442,6 +450,8 @@ const LOCALES = {
     cancelClear: "إلغاء",
     clearedMaterials: "تم مسح الموارد",
     cacheTitle: "الذاكرة المؤقتة ومخطط MCP",
+    latestHit: "آخر استدعاء",
+    latestHitTip: "معدل إصابة الذاكرة المؤقتة لآخر استدعاء API (بطاقة السياق أعلاه تعرض المعدل التراكمي للجلسة)",
     schemaTokens: "رموز المخطط",
     terminalWait: "انتظار الطرفية",
     dropAlert: "انخفضت الذاكرة المؤقتة",
@@ -523,6 +533,8 @@ const LOCALES = {
     cancelClear: "Отмена",
     clearedMaterials: "Материалы очищены",
     cacheTitle: "Кэш и схемы MCP",
+    latestHit: "Последний вызов",
+    latestHitTip: "Доля попаданий в кэш последнего вызова API (в карточке контекста выше показан накопленный показатель за всю сессию)",
     schemaTokens: "Токены схем",
     terminalWait: "Ожидание терминала",
     dropAlert: "Кэш упал",
@@ -604,6 +616,8 @@ const LOCALES = {
     cancelClear: "Annuler",
     clearedMaterials: "Contenus effacés",
     cacheTitle: "Cache et schémas MCP",
+    latestHit: "Dernier appel",
+    latestHitTip: "Taux de succès du cache du dernier appel API (la carte Contexte ci-dessus affiche le cumul de toute la session)",
     schemaTokens: "Jetons de schéma",
     terminalWait: "Attente du terminal",
     dropAlert: "Cache en baisse",
@@ -685,6 +699,8 @@ const LOCALES = {
     cancelClear: "Abbrechen",
     clearedMaterials: "Materialien gelöscht",
     cacheTitle: "Cache & MCP-Schema",
+    latestHit: "Letzter Aufruf",
+    latestHitTip: "Cache-Trefferquote des letzten API-Aufrufs (die Kontext-Karte oben zeigt die kumulierte Sitzungsquote)",
     schemaTokens: "Schema-Tokens",
     terminalWait: "Terminal-Wartezeit",
     dropAlert: "Cache gesunken",
@@ -766,6 +782,8 @@ const LOCALES = {
     cancelClear: "Cancelar",
     clearedMaterials: "Materiales borrados",
     cacheTitle: "Caché y esquemas MCP",
+    latestHit: "Última llamada",
+    latestHitTip: "Tasa de aciertos de caché de la llamada API más reciente (la tarjeta de Contexto arriba muestra el acumulado de toda la sesión)",
     schemaTokens: "Tokens de esquema",
     terminalWait: "Espera del terminal",
     dropAlert: "Caché en descenso",
@@ -1736,18 +1754,28 @@ function buildMarkdownSummary(t, data) {
 
   if (cache.has && (cache.summary.apiCalls > 0 || cache.groups.length > 0)) {
     const cs = cache.summary
+    const latestPct = cs.latestHitPct !== null ? cs.latestHitPct : cs.cacheHitPct
+    const mdSchemaTokens =
+      cs.schemaTokens ||
+      arr(ledger.segments)
+        .filter(s => s.id === 'tool_definitions' || s.id === 'mcp')
+        .reduce((sum, s) => sum + num(s.tokens), 0)
 
     lines.push('', `## ${t('cacheTitle')}`, '')
 
     if (cs.apiCalls > 0) {
-      lines.push(`- **${t('cacheHit')}:** ${cs.cacheHitPct === null ? '—' : `${Math.round(cs.cacheHitPct)}%`} (${cs.apiCalls} API calls)`)
+      lines.push(`- **${t('latestHit')}:** ${latestPct === null ? '—' : `${Math.round(latestPct)}%`} (${cs.apiCalls} API calls)`)
     }
 
     if (cs.latestDropReason) {
       lines.push(`- **${t('dropAlert')}:** ${mdText(dropLabel(t, cs.latestDropReason))}`)
     }
 
-    lines.push(`- **${t('schemaTokens')}:** ~${fmt(cs.schemaTokens)} (${cs.schemaToolCount} ${t('toolsUnit')})`)
+    if (mdSchemaTokens > 0) {
+      const toolNote = cs.schemaToolCount > 0 ? ` (${cs.schemaToolCount} ${t('toolsUnit')})` : ''
+
+      lines.push(`- **${t('schemaTokens')}:** ~${fmt(mdSchemaTokens)}${toolNote}`)
+    }
 
     if (cs.totalToolMs > 0) {
       lines.push(`- **${t('terminalWait')}:** ${Math.round(cs.terminalSharePct)}% (${fmtMs(cs.terminalMs)} / ${fmtMs(cs.totalToolMs)})`)
@@ -2700,17 +2728,37 @@ function CacheCard({ data }) {
       .catch(() => host.notify({ kind: 'error', message: t('copyTrimPrompt') }))
   }
 
-  const metric = (label, value, tone) =>
-    jsxs('div', { className: 'hss-metric', 'data-tone': tone, children: [jsx('dt', { children: label }), jsx('dd', { className: 'hss-num', children: value })] }, label)
+  const metric = (label, value, tone, tip) => {
+    const cell = jsxs(
+      'div',
+      { className: 'hss-metric', 'data-tone': tone, tabIndex: tip ? 0 : undefined, children: [jsx('dt', { children: label }), jsx('dd', { className: 'hss-num', children: value })] },
+      label
+    )
+
+    return tip ? jsx(Tip, { label: tip, children: cell }, label) : cell
+  }
+
+  const breakdownSchemaTokens = arr(data.ledger && data.ledger.segments)
+    .filter(s => s.id === 'tool_definitions' || s.id === 'mcp')
+    .reduce((sum, s) => sum + num(s.tokens), 0)
+  const effectiveSchemaTokens = cs.schemaTokens || breakdownSchemaTokens
+  const latestPct = cs.latestHitPct !== null ? cs.latestHitPct : cs.cacheHitPct
 
   const metrics = []
 
   if (cs.apiCalls > 0) {
-    metrics.push(metric(t('cacheHit'), cs.cacheHitPct === null ? '—' : `${Math.round(cs.cacheHitPct)}%`))
+    metrics.push(
+      metric(
+        t('latestHit'),
+        latestPct === null ? '—' : `${Math.round(latestPct)}%`,
+        cs.latestDropReason ? 'warn' : undefined,
+        t('latestHitTip')
+      )
+    )
   }
 
-  if (cs.schemaTokens > 0) {
-    metrics.push(metric(t('schemaTokens'), `~${fmt(cs.schemaTokens)}`))
+  if (effectiveSchemaTokens > 0) {
+    metrics.push(metric(t('schemaTokens'), `~${fmt(effectiveSchemaTokens)}`))
   }
 
   if (cs.totalToolMs > 0) {
@@ -3426,7 +3474,10 @@ function StatusPill() {
   const rounded = percent === null ? null : Math.round(percent)
   const alert = computeAlert(t, percent, cache)
   const tone = alert ? alert.tone : undefined
-  const hit = cache.summary.apiCalls > 0 && cache.summary.cacheHitPct !== null ? Math.round(cache.summary.cacheHitPct) : null
+  const hitPct =
+    numOrNull(usage && usage.cache_hit_pct) ??
+    (cache.summary.apiCalls > 0 && cache.summary.cacheHitPct !== null ? cache.summary.cacheHitPct : null)
+  const hit = hitPct === null ? null : Math.round(hitPct)
   const base = rounded === null ? t('openStatusPanel') : `${t('contextPill', rounded)} · ${t('openStatusPanel')}`
   const label = alert ? `${alert.reason} — ${base}` : base
 
