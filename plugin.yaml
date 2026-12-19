@@ -1,16 +1,21 @@
 name: session-status
 version: "0.2.0"
 description: >-
-  Session status panel data for the Hermes dashboard and desktop app. For each
-  session it records the file paths, URLs, search queries, skill names, shell
-  commands and tool call counts that tools touched, and stores them under
-  $HERMES_HOME/plugin-data/session-status/. It makes no network calls and
-  needs no API keys.
+  See what is eating your Hermes context, why prompt cache dropped, which MCP
+  server bloats your tool schema, and every file, URL and command the session
+  touched. Disclosure — it records file paths, URLs, search queries, skill
+  names, shell commands, tool call counts and timings, plus token and cache
+  counts and tool schema sizes per session, under
+  $HERMES_HOME/plugin-data/session-status/. No prompt text is stored. It makes
+  no network calls and needs no API keys.
 author: Yashan Xiang (@wywxys)
 license: MIT
 requires_hermes: ">=1.0.0"
 provides_tools: []
 provides_hooks:
   - on_session_start
+  - pre_api_request
+  - post_api_request
   - post_tool_call
+  - post_compaction
 requires_env: []

@@ -59,10 +59,12 @@ def test_plugin_yaml():
     assert data["requires_hermes"] == ">=1.0.0"
     assert data["provides_tools"] == []
     assert data["requires_env"] == []
-    assert data["provides_hooks"] == ["on_session_start", "post_tool_call"]
+    assert data["provides_hooks"] == ["on_session_start", "pre_api_request", "post_api_request",
+                                      "post_tool_call", "post_compaction"]
     desc = " ".join(data["description"].split())
     for phrase in ("file paths", "URLs", "search queries", "skill names", "shell commands",
-                   "tool call counts", "$HERMES_HOME/plugin-data/session-status/",
+                   "tool call counts", "Disclosure —", "No prompt text is stored",
+                   "token and cache counts", "tool schema sizes", "$HERMES_HOME/plugin-data/session-status/",
                    "no network calls", "no API keys"):
         assert phrase in desc
 
@@ -232,11 +234,11 @@ def test_file_mode_0600_and_no_temp_leftovers(store):
 
 
 def test_store_roundtrip_and_turns(store):
-    store.record_session_start("s")
+    store.record_session_start("s", "m", "cli")
     store.record_tool_call("s", "web_search", {"query": "hi"})
     store.record_tool_call("s", "web_search", {"query": "hi"})
     payload = store.load("s")
-    assert payload["turns"] == 1 and payload["total_tool_calls"] == 2
+    assert payload["turns"] == 0 and payload["total_tool_calls"] == 2
     assert payload["web"][0]["count"] == 2
 
 
@@ -317,7 +319,7 @@ def test_hooks_record_with_session_or_task_id(store, monkeypatch):
     ctx.hooks["on_session_start"](session_id="a")
     ctx.hooks["post_tool_call"](tool_name="read_file", args={"path": "/x"}, result="", session_id="a")
     ctx.hooks["post_tool_call"](tool_name="read_file", args={"path": "/y"}, result="", task_id="b")
-    assert store.load("a")["turns"] == 1 and store.load("a")["files"][0]["path"] == "/x"
+    assert store.load("a")["turns"] == 0 and store.load("a")["files"][0]["path"] == "/x"
     assert store.load("b")["files"][0]["path"] == "/y"
 
 
@@ -326,7 +328,7 @@ def test_hooks_never_raise(monkeypatch):
         def record_tool_call(self, *a, **k):
             raise RuntimeError("x")
 
-        record_session_start = record_tool_call
+        record_session_start = record_pre_request = record_post_request = record_compaction = record_tool_call
 
     monkeypatch.setattr(plugin.materials, "_default_store", Boom())
     ctx = Ctx()
@@ -335,6 +337,9 @@ def test_hooks_never_raise(monkeypatch):
     ctx.hooks["post_tool_call"](tool_name="t", args={}, result=None, session_id="a")
     ctx.hooks["post_tool_call"]()
     ctx.hooks["post_tool_call"](tool_name=None, args=object(), session_id=5)
+    ctx.hooks["pre_api_request"](session_id="a", request={})
+    ctx.hooks["post_api_request"](session_id="a", usage={})
+    ctx.hooks["post_compaction"](session_id="b", old_session_id="a")
 
 
 # ── dashboard API ──────────────────────────────────────────────────────────
@@ -440,3 +445,352 @@ def test_api_delete_then_record_again(client, store):
     got = client.get(url, params={"session_id": "s"}).json()
     assert [f["path"] for f in got["files"]] == ["/b"]
     assert got["total_tool_calls"] == 1
+
+
+# ── v0.2.0: core-hook replay ───────────────────────────────────────────────
+
+URL = "/api/plugins/session-status/materials"
+
+
+def _tool(name, extra=""):
+    return {"type": "function", "function": {"name": name, "description": extra, "parameters": {"type": "object"}}}
+
+
+def _pre(sid, tools=None, truncated=False, tool_count=None, model="claude-x", turn="t1"):
+    """Exact kwargs of agent/turn_api_request.py's pre_api_request fire site."""
+    if truncated:
+        request = {"method": "POST", "body": {"_truncated": True, "preview": "{...}"}}
+    else:
+        request = {"method": "POST", "body": {"model": model, "tools": tools or []}}
+    return dict(session_id=sid, task_id="task-1", turn_id=turn, api_request_id="req-1", model=model,
+                provider="anthropic", tool_count=len(tools or []) if tool_count is None else tool_count,
+                approx_input_tokens=1000, request_char_count=5000, started_at=1700000000.0, request=request)
+
+
+def _post(sid, inp, cached, turn="t1", model="claude-x", duration=1.45, ttfb=0.42, usage=None, **extra):
+    """Exact kwargs of agent/turn_response_intake.py's post_api_request fire site."""
+    kw = dict(session_id=sid, task_id="task-1", turn_id=turn, api_request_id="req-1", model=model,
+              provider="anthropic", api_duration=duration, started_at=1700000000.0,
+              ended_at=1700000000.0 + duration, first_chunk_at=1700000000.0 + ttfb,
+              finish_reason="stop", context_length=200000,
+              usage={"prompt_tokens": inp, "output_tokens": 50, "cache_read_tokens": cached,
+                     "cache_write_tokens": 7} if usage is None else usage)
+    kw.update(extra)
+    return kw
+
+
+@pytest.fixture
+def hooks(store, monkeypatch):
+    monkeypatch.setattr(plugin.materials, "_default_store", store)
+    ctx = Ctx()
+    plugin.register(ctx)
+    return ctx.hooks
+
+
+def _profile(store, sid):
+    return store.load(sid)["cache_profile"]
+
+
+def test_empty_payload_has_locked_cache_profile_shape(store):
+    payload = store.load("nothing")
+    assert set(payload) >= {"session_id"} - {"session_id"} | {"files", "media", "web", "skills", "shell",
+                                                              "tools", "turns", "total_tool_calls",
+                                                              "updated_at", "cache_profile"}
+    cp = payload["cache_profile"]
+    assert set(cp) == {"summary", "schema_groups", "recent_turns", "tool_latency"}
+    assert cp["summary"] == {
+        "api_calls": 0, "cache_hit_pct": 0.0, "latest_hit_pct": None, "latest_drop_reason": None,
+        "total_input_tokens": 0, "total_cached_tokens": 0, "total_cache_write_tokens": 0,
+        "schema_tokens": 0, "schema_tool_count": 0, "schema_changes": 0, "compactions": 0,
+        "total_tool_ms": 0, "terminal_ms": 0, "terminal_share_pct": 0.0, "avg_ttfb_ms": None}
+
+
+def test_session_start_never_counts_turns(hooks, store):
+    for _ in range(3):
+        hooks["on_session_start"](session_id="s", model="m", platform="cli")
+    assert store.load("s")["turns"] == 0
+
+
+def test_turns_count_distinct_turn_ids(hooks, store):
+    hooks["post_api_request"](**_post("s", 1000, 0, turn="t1"))
+    hooks["post_api_request"](**_post("s", 1000, 0, turn="t1"))
+    hooks["post_api_request"](**_post("s", 1000, 0, turn="t2"))
+    hooks["post_api_request"](**_post("s", 1000, 0, turn=""))
+    payload = store.load("s")
+    assert payload["turns"] == 3
+    assert payload["cache_profile"]["summary"]["api_calls"] == 4
+
+
+def test_schema_attribution_groups_and_tokens(hooks, store):
+    tools = [_tool("read_file"), _tool("terminal"), _tool("mcp_github__create_issue", "x" * 400),
+             _tool("mcp_github__list_prs"), {"name": "mcp_slack__post"}, _tool("connectors__gmail__send")]
+    hooks["pre_api_request"](**_pre("s", tools))
+    cp = _profile(store, "s")
+    groups = {g["group"]: g for g in cp["schema_groups"]}
+    assert set(groups) == {"built-in", "mcp:github", "mcp:slack", "connectors:gmail"}
+    assert groups["mcp:github"]["kind"] == "mcp" and groups["mcp:github"]["tool_count"] == 2
+    assert groups["connectors:gmail"]["kind"] == "connector"
+    assert groups["built-in"]["kind"] == "built-in"
+    assert cp["schema_groups"][0]["group"] == "mcp:github"
+    expected = sum(max(1, len(json.dumps(t, ensure_ascii=False, default=str)) // 4) for t in tools)
+    assert cp["summary"]["schema_tokens"] == expected
+    assert cp["summary"]["schema_tool_count"] == 6
+    assert cp["summary"]["schema_changes"] == 0
+    assert abs(sum(g["share_pct"] for g in cp["schema_groups"]) - 100) < 0.5
+
+
+def test_schema_change_detected_and_stable_hash(hooks, store):
+    base = [_tool("read_file"), _tool("mcp_a__x")]
+    hooks["pre_api_request"](**_pre("s", base))
+    hooks["pre_api_request"](**_pre("s", list(reversed(base))))
+    assert _profile(store, "s")["summary"]["schema_changes"] == 0
+    hooks["pre_api_request"](**_pre("s", base + [_tool("mcp_a__y")]))
+    assert _profile(store, "s")["summary"]["schema_changes"] == 1
+
+
+def test_truncated_request_keeps_groups_and_detects_count_change(hooks, store):
+    tools = [_tool("read_file"), _tool("mcp_a__x")]
+    hooks["pre_api_request"](**_pre("s", tools))
+    before = _profile(store, "s")
+    hooks["pre_api_request"](**_pre("s", truncated=True, tool_count=2))
+    mid = _profile(store, "s")
+    assert mid["schema_groups"] == before["schema_groups"]
+    assert mid["summary"]["schema_tokens"] == before["summary"]["schema_tokens"]
+    assert mid["summary"]["schema_changes"] == 0
+    hooks["pre_api_request"](**_pre("s", truncated=True, tool_count=5))
+    after = _profile(store, "s")
+    assert after["schema_groups"] == before["schema_groups"]
+    assert after["summary"]["schema_tokens"] == before["summary"]["schema_tokens"]
+    assert after["summary"]["schema_changes"] == 1
+
+
+def test_real_50k_payload_is_truncated_shape(hooks, store):
+    hooks["pre_api_request"](**_pre("s", [_tool("read_file")]))
+    big = _pre("s", [_tool("read_file")])
+    big["request"] = {"_truncated": True, "preview": "x" * 500}
+    hooks["pre_api_request"](**big)
+    assert _profile(store, "s")["summary"]["schema_tool_count"] == 1
+
+
+def test_cache_hit_and_totals(hooks, store):
+    hooks["post_api_request"](**_post("s", 12000, 10000, turn="t1"))
+    cp = _profile(store, "s")
+    (t,) = cp["recent_turns"]
+    assert t["call"] == 1 and t["turn_id"] == "t1" and t["hit_pct"] == 83.3
+    assert t["input_tokens"] == 12000 and t["cached_tokens"] == 10000 and t["drop_reason"] is None
+    assert t["llm_ms"] == 1450 and t["ttfb_ms"] == 420 and t["ts"] == 1700000001
+    s = cp["summary"]
+    assert s["cache_hit_pct"] == 83.3 and s["latest_hit_pct"] == 83.3
+    assert s["total_cache_write_tokens"] == 7 and s["avg_ttfb_ms"] == 420
+
+
+def test_usage_key_fallbacks_and_response_usage(hooks, store):
+    hooks["post_api_request"](**_post("s", 0, 0, usage={
+        "input_tokens": 1000, "cached_tokens": 500, "cache_creation_input_tokens": 9}))
+    hooks["post_api_request"](**_post("s", 0, 0, usage={"input_tokens": 100, "cache_read_input_tokens": 50},
+                                      turn="t2"))
+    kw = _post("s", 0, 0, turn="t3", usage=None)
+    kw["usage"] = None
+    kw["response"] = {"usage": {"prompt_tokens": 200, "cache_read_tokens": 100}}
+    hooks["post_api_request"](**kw)
+    s = _profile(store, "s")["summary"]
+    assert (s["total_input_tokens"], s["total_cached_tokens"], s["total_cache_write_tokens"]) == (1300, 650, 9)
+
+
+def test_zero_input_is_zero_hit_and_missing_timing_is_none(hooks, store):
+    kw = _post("s", 0, 0)
+    kw.update(api_duration=None, first_chunk_at=None)
+    hooks["post_api_request"](**kw)
+    (t,) = _profile(store, "s")["recent_turns"]
+    assert t["hit_pct"] == 0.0 and t["llm_ms"] is None and t["ttfb_ms"] is None
+    kw2 = _post("s", 10, 5, turn="t2")
+    kw2["first_chunk_at"] = kw2["started_at"] - 1
+    hooks["post_api_request"](**kw2)
+    assert _profile(store, "s")["recent_turns"][-1]["ttfb_ms"] is None
+
+
+def _drop_session(hooks, second_model="claude-x"):
+    hooks["post_api_request"](**_post("s", 10000, 9000, turn="t1"))
+    hooks["post_api_request"](**_post("s", 10000, 1000, turn="t2", model=second_model))
+
+
+def test_drop_ttl_or_prefix_miss(hooks, store):
+    _drop_session(hooks)
+    assert _profile(store, "s")["summary"]["latest_drop_reason"] == "ttl_or_prefix_miss"
+
+
+def test_drop_model_changed(hooks, store):
+    _drop_session(hooks, "other-model")
+    assert _profile(store, "s")["summary"]["latest_drop_reason"] == "model_changed"
+
+
+def test_drop_schema_changed_beats_model(hooks, store):
+    hooks["pre_api_request"](**_pre("s", [_tool("a")]))
+    hooks["post_api_request"](**_post("s", 10000, 9000, turn="t1"))
+    hooks["pre_api_request"](**_pre("s", [_tool("a"), _tool("mcp_x__b")], turn="t2"))
+    hooks["post_api_request"](**_post("s", 10000, 0, turn="t2", model="other"))
+    assert _profile(store, "s")["summary"]["latest_drop_reason"] == "schema_changed"
+    hooks["post_api_request"](**_post("s", 10000, 9500, turn="t3", model="other"))
+    assert _profile(store, "s")["recent_turns"][-1]["drop_reason"] is None
+
+
+def test_drop_compaction_beats_schema(hooks, store):
+    hooks["pre_api_request"](**_pre("s", [_tool("a")]))
+    hooks["post_api_request"](**_post("s", 10000, 9000, turn="t1"))
+    hooks["pre_api_request"](**_pre("s", [_tool("a"), _tool("b")], turn="t2"))
+    hooks["post_compaction"](session_id="s", old_session_id="", kind="in_place", reason="auto",
+                             before_tokens=9000, after_tokens=3000, messages_removed=12)
+    hooks["post_api_request"](**_post("s", 10000, 0, turn="t2"))
+    cp = _profile(store, "s")
+    assert cp["summary"]["latest_drop_reason"] == "compaction" and cp["summary"]["compactions"] == 1
+
+
+def test_no_drop_flag_when_prev_low_or_drop_small(hooks, store):
+    hooks["post_api_request"](**_post("s", 10000, 3000, turn="t1"))
+    hooks["post_api_request"](**_post("s", 10000, 0, turn="t2"))
+    hooks["post_api_request"](**_post("s", 10000, 9000, turn="t3"))
+    hooks["post_api_request"](**_post("s", 10000, 6500, turn="t4"))
+    assert [t["drop_reason"] for t in _profile(store, "s")["recent_turns"]] == [None] * 4
+
+
+def test_recent_turns_and_schema_groups_bounded(hooks, store):
+    for i in range(materials.MAX_RECENT_TURNS + 20):
+        hooks["post_api_request"](**_post("s", 100, 50, turn=f"t{i}"))
+    hooks["pre_api_request"](**_pre("s", [_tool(f"mcp_srv{i}__t") for i in range(materials.MAX_SCHEMA_GROUPS + 30)]))
+    cp = _profile(store, "s")
+    assert len(cp["recent_turns"]) == materials.MAX_RECENT_TURNS
+    assert cp["recent_turns"][-1]["call"] == materials.MAX_RECENT_TURNS + 20
+    assert len(cp["schema_groups"]) == materials.MAX_SCHEMA_GROUPS
+    assert cp["summary"]["schema_tool_count"] == materials.MAX_SCHEMA_GROUPS + 30
+
+
+def test_tool_latency_and_terminal_share(hooks, store):
+    def call(tool, ms, **kw):
+        hooks["post_tool_call"](tool_name=tool, args={"command": "ls"}, result="", task_id="task-1",
+                                session_id="s", tool_call_id="c", turn_id="t1", conversation_id="",
+                                duration_ms=ms, status="ok", error_type=None, **kw)
+
+    call("terminal", 3000)
+    call("terminal", 1000.4)
+    call("read_file", 1000)
+    call("read_file", -5)
+    call("read_file", None)
+    cp = _profile(store, "s")
+    by = {t["tool"]: t for t in cp["tool_latency"]}
+    assert by["terminal"] == {"tool": "terminal", "calls": 2, "total_ms": 4000, "avg_ms": 2000, "max_ms": 3000}
+    assert by["read_file"]["calls"] == 1
+    assert cp["tool_latency"][0]["tool"] == "terminal"
+    s = cp["summary"]
+    assert s["total_tool_ms"] == 5000 and s["terminal_ms"] == 4000 and s["terminal_share_pct"] == 80.0
+    payload = store.load("s")
+    assert payload["total_tool_calls"] == 5 and payload["shell"][0]["raw_command"] == "ls"
+
+
+def test_rotating_compaction_lineage_continuity(hooks, store):
+    hooks["on_session_start"](session_id="root", model="m", platform="cli")
+    hooks["post_tool_call"](tool_name="read_file", args={"path": "/a"}, result="", session_id="root",
+                            conversation_id="conv-9", duration_ms=10)
+    hooks["post_api_request"](**_post("root", 10000, 9000, turn="t1"))
+    hooks["post_compaction"](session_id="child1", old_session_id="root", kind="rotate", reason="auto",
+                             before_tokens=9000, after_tokens=2000, messages_removed=20)
+    hooks["post_api_request"](**_post("child1", 10000, 500, turn="t2"))
+    hooks["post_tool_call"](tool_name="patch", args={"path": "/a"}, result="", session_id="child1",
+                            conversation_id="conv-9", duration_ms=20)
+    hooks["post_compaction"](session_id="child2", old_session_id="child1", kind="rotate", reason="auto",
+                             before_tokens=9000, after_tokens=2000, messages_removed=20)
+    hooks["post_tool_call"](tool_name="read_file", args={"path": "/b"}, result="", session_id="child2",
+                            duration_ms=5)
+    # compaction event repeated with same ids must not loop or break
+    hooks["post_compaction"](session_id="root", old_session_id="root")
+    for alias in ("root", "child1", "child2"):
+        payload = store.load(alias)
+        assert payload["total_tool_calls"] == 3
+        assert {f["path"] for f in payload["files"]} == {"/a", "/b"}
+        cp = payload["cache_profile"]
+        assert cp["summary"]["api_calls"] == 2
+        assert cp["summary"]["compactions"] >= 2
+        assert cp["recent_turns"][1]["drop_reason"] == "compaction"
+    assert store.load("root")["turns"] == 2
+    lin = json.loads((store.root / "_lineage.json").read_text())
+    assert lin["child1"] == "root" and lin["child2"] == "root" and lin["conv:conv-9"] == "root"
+    # only the root record file (plus lineage) remains
+    assert sorted(p.name for p in store.root.glob("*.json")) == sorted(
+        [materials.session_filename("root"), "_lineage.json"])
+
+
+def test_conversation_id_resolves_without_session_id(hooks, store):
+    hooks["post_tool_call"](tool_name="read_file", args={"path": "/a"}, result="", session_id="root",
+                            conversation_id="cv")
+    hooks["post_tool_call"](tool_name="read_file", args={"path": "/b"}, session_id="", conversation_id="cv")
+    assert store.load("root")["total_tool_calls"] == 2
+
+
+def test_lineage_file_mode_and_bound(store):
+    for i in range(materials.MAX_LINEAGE + 40):
+        store.record_compaction(f"c{i}", f"p{i}")
+    lin = json.loads((store.root / "_lineage.json").read_text())
+    assert len(lin) == materials.MAX_LINEAGE
+    assert "c%d" % (materials.MAX_LINEAGE + 39) in lin
+    if os.name != "nt":
+        assert stat.S_IMODE((store.root / "_lineage.json").stat().st_mode) == 0o600
+        assert stat.S_IMODE(store.path_for("p%d" % (materials.MAX_LINEAGE + 39)).stat().st_mode) == 0o600
+
+
+def test_lineage_cycle_is_safe(store):
+    store.record_compaction("b", "a")
+    store.record_compaction("a", "b")
+    assert store.resolve_root("a") in ("a", "b")
+    store.load("a", "b")
+
+
+def test_prune_does_not_delete_lineage(tmp_path):
+    st = materials.MaterialStore(tmp_path, max_sessions=2)
+    st.record_compaction("c", "p")
+    for i in range(5):
+        st.record_tool_call(f"s{i}", "read_file", {"path": "/a"})
+    assert (tmp_path / "_lineage.json").exists()
+
+
+def test_api_alias_resolution_get_and_delete(client, store, hooks):
+    hooks["post_tool_call"](tool_name="read_file", args={"path": "/a"}, result="", session_id="root",
+                            conversation_id="cv")
+    hooks["post_api_request"](**_post("root", 1000, 800))
+    hooks["post_compaction"](session_id="kid", old_session_id="root")
+    body = client.get(URL, params={"session_id": "kid"}).json()
+    assert body["files"][0]["path"] == "/a"
+    assert body["cache_profile"]["summary"]["api_calls"] == 1
+    assert body["cache_profile"]["summary"]["compactions"] == 1
+    assert client.get(URL, params={"session_id": "x", "stored_session_id": "kid"}).json()["files"]
+    assert client.delete(URL, params={"session_id": "kid"}).json() == {"ok": True, "cleared": True}
+    for sid in ("root", "kid"):
+        assert client.get(URL, params={"session_id": sid}).json()["files"] == []
+    assert json.loads((store.root / "_lineage.json").read_text()) == {}
+
+
+def test_api_payload_is_backwards_compatible_superset(client, store):
+    store.record_tool_call("s", "read_file", {"path": "/a"})
+    body = client.get(URL, params={"session_id": "s"}).json()
+    for key in ("files", "media", "web", "skills", "shell", "tools", "turns", "total_tool_calls",
+                "updated_at", "cache_profile"):
+        assert key in body
+
+
+def test_no_prompt_text_stored(hooks, store):
+    secret = "TOP-SECRET-PROMPT-TEXT"
+    req = _pre("s", [_tool("read_file")])
+    req["request"]["body"]["messages"] = [{"role": "user", "content": secret}]
+    hooks["pre_api_request"](**req)
+    hooks["post_api_request"](**_post("s", 100, 10))
+    blob = "".join(p.read_text() for p in store.root.glob("*.json"))
+    assert secret not in blob
+
+
+def test_legacy_record_without_cache_loads(store):
+    legacy = {"turns": 4, "total_tool_calls": 1, "tools": {"read_file": {"calls": 1, "errors": 0}},
+              "files": [], "media": [], "web": [], "skills": [], "shell": [], "updated_at": 5.0}
+    store.root.mkdir(parents=True, exist_ok=True)
+    store.path_for("old").write_text(json.dumps(legacy))
+    payload = store.load("old")
+    assert payload["turns"] == 4 and payload["cache_profile"]["summary"]["api_calls"] == 0
+    store.record_tool_call("old", "terminal", {"command": "x"}, duration_ms=3)
+    assert store.load("old")["cache_profile"]["summary"]["terminal_ms"] == 3

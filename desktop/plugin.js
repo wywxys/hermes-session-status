@@ -115,6 +115,26 @@ const LOCALES = {
     confirmClear: "Confirm clear",
     cancelClear: "Cancel",
     clearedMaterials: "Materials cleared",
+    cacheTitle: "Cache & MCP schema",
+    schemaTokens: "Schema tokens",
+    terminalWait: "Terminal wait",
+    dropAlert: "Cache dropped",
+    dropCompaction: "Compaction",
+    dropSchema: "Tool schema changed",
+    dropModel: "Model changed",
+    dropTtl: "TTL or prefix miss",
+    schemaLeaderboard: "Tool schema by source",
+    toolsUnit: "tools",
+    copyTrimPrompt: "Copy MCP trim prompt",
+    copiedTrimPrompt: "Prompt copied",
+    recentCalls: "Recent API calls",
+    alertContext: "Context window is almost full",
+    alertCache: "Prompt cache hit just dropped",
+    alertMcp: "MCP/connector schemas take a large share",
+    bottleneck: "Bottleneck",
+    builtIn: "Built-in",
+    toolLatency: "Tool latency",
+    pillOpen: "Open status panel",
     categories: { conversation: "Conversation", mcp: "MCP", memory: "Memory", rules: "Rules", skills: "Skills", subagent_definitions: "Subagent definitions", system_prompt: "System prompt", tool_definitions: "Tool definitions" }
   },
   "zh": {
@@ -174,6 +194,26 @@ const LOCALES = {
     confirmClear: "确认清除",
     cancelClear: "取消",
     clearedMaterials: "资料已清除",
+    cacheTitle: "缓存与 MCP Schema",
+    schemaTokens: "Schema 令牌",
+    terminalWait: "终端等待",
+    dropAlert: "缓存下降",
+    dropCompaction: "上下文压缩",
+    dropSchema: "工具 Schema 变更",
+    dropModel: "模型切换",
+    dropTtl: "TTL 或前缀未命中",
+    schemaLeaderboard: "按来源的工具 Schema",
+    toolsUnit: "个工具",
+    copyTrimPrompt: "复制 MCP 精简提示词",
+    copiedTrimPrompt: "提示词已复制",
+    recentCalls: "最近 API 调用",
+    alertContext: "上下文窗口即将用满",
+    alertCache: "提示缓存命中刚刚下降",
+    alertMcp: "MCP/连接器 Schema 占比过高",
+    bottleneck: "瓶颈",
+    builtIn: "内置",
+    toolLatency: "工具耗时",
+    pillOpen: "打开状态面板",
     categories: { conversation: "对话", mcp: "MCP", memory: "记忆", rules: "规则", skills: "技能", subagent_definitions: "子代理定义", system_prompt: "系统提示词", tool_definitions: "工具定义" }
   },
   "zh-hant": {
@@ -233,6 +273,26 @@ const LOCALES = {
     confirmClear: "確認清除",
     cancelClear: "取消",
     clearedMaterials: "資料已清除",
+    cacheTitle: "快取與 MCP Schema",
+    schemaTokens: "Schema 權杖",
+    terminalWait: "終端等待",
+    dropAlert: "快取下降",
+    dropCompaction: "上下文壓縮",
+    dropSchema: "工具 Schema 變更",
+    dropModel: "模型切換",
+    dropTtl: "TTL 或前綴未命中",
+    schemaLeaderboard: "依來源的工具 Schema",
+    toolsUnit: "個工具",
+    copyTrimPrompt: "複製 MCP 精簡提示詞",
+    copiedTrimPrompt: "提示詞已複製",
+    recentCalls: "最近 API 呼叫",
+    alertContext: "上下文視窗即將用滿",
+    alertCache: "提示快取命中剛剛下降",
+    alertMcp: "MCP/連接器 Schema 佔比過高",
+    bottleneck: "瓶頸",
+    builtIn: "內建",
+    toolLatency: "工具耗時",
+    pillOpen: "開啟狀態面板",
     categories: { conversation: "對話", mcp: "MCP", memory: "記憶", rules: "規則", skills: "技能", subagent_definitions: "子代理定義", system_prompt: "系統提示詞", tool_definitions: "工具定義" }
   },
   "ja": {
@@ -292,6 +352,26 @@ const LOCALES = {
     confirmClear: "消去する",
     cancelClear: "キャンセル",
     clearedMaterials: "資料を消去しました",
+    cacheTitle: "キャッシュと MCP スキーマ",
+    schemaTokens: "スキーマトークン",
+    terminalWait: "ターミナル待ち",
+    dropAlert: "キャッシュ低下",
+    dropCompaction: "コンパクション",
+    dropSchema: "ツールスキーマ変更",
+    dropModel: "モデル変更",
+    dropTtl: "TTL またはプレフィックス不一致",
+    schemaLeaderboard: "ソース別ツールスキーマ",
+    toolsUnit: "ツール",
+    copyTrimPrompt: "MCP 削減プロンプトをコピー",
+    copiedTrimPrompt: "プロンプトをコピーしました",
+    recentCalls: "最近の API 呼び出し",
+    alertContext: "コンテキストウィンドウがほぼ満杯です",
+    alertCache: "プロンプトキャッシュのヒット率が低下しました",
+    alertMcp: "MCP／コネクタのスキーマが大きな割合を占めています",
+    bottleneck: "ボトルネック",
+    builtIn: "組み込み",
+    toolLatency: "ツールのレイテンシ",
+    pillOpen: "ステータスパネルを開く",
     categories: { conversation: "会話", mcp: "MCP", memory: "メモリ", rules: "ルール", skills: "スキル", subagent_definitions: "サブエージェント定義", system_prompt: "システムプロンプト", tool_definitions: "ツール定義" }
   },
   "ar": {
@@ -351,6 +431,26 @@ const LOCALES = {
     confirmClear: "تأكيد المسح",
     cancelClear: "إلغاء",
     clearedMaterials: "تم مسح الموارد",
+    cacheTitle: "الذاكرة المؤقتة ومخطط MCP",
+    schemaTokens: "رموز المخطط",
+    terminalWait: "انتظار الطرفية",
+    dropAlert: "انخفضت الذاكرة المؤقتة",
+    dropCompaction: "ضغط السياق",
+    dropSchema: "تغيّر مخطط الأدوات",
+    dropModel: "تغيّر النموذج",
+    dropTtl: "فوات TTL أو البادئة",
+    schemaLeaderboard: "مخطط الأدوات حسب المصدر",
+    toolsUnit: "أدوات",
+    copyTrimPrompt: "نسخ موجّه تقليص MCP",
+    copiedTrimPrompt: "تم نسخ الموجّه",
+    recentCalls: "استدعاءات API الأخيرة",
+    alertContext: "نافذة السياق شبه ممتلئة",
+    alertCache: "انخفضت إصابات ذاكرة الموجّه للتو",
+    alertMcp: "مخططات MCP/الموصلات تستحوذ على حصة كبيرة",
+    bottleneck: "اختناق",
+    builtIn: "مدمج",
+    toolLatency: "زمن استجابة الأدوات",
+    pillOpen: "فتح لوحة الحالة",
     categories: { conversation: "المحادثة", mcp: "MCP", memory: "الذاكرة", rules: "القواعد", skills: "المهارات", subagent_definitions: "تعريفات الوكلاء الفرعيين", system_prompt: "موجّه النظام", tool_definitions: "تعريفات الأدوات" }
   },
   "ru": {
@@ -410,6 +510,26 @@ const LOCALES = {
     confirmClear: "Подтвердить очистку",
     cancelClear: "Отмена",
     clearedMaterials: "Материалы очищены",
+    cacheTitle: "Кэш и схемы MCP",
+    schemaTokens: "Токены схем",
+    terminalWait: "Ожидание терминала",
+    dropAlert: "Кэш упал",
+    dropCompaction: "Сжатие",
+    dropSchema: "Схема инструментов изменилась",
+    dropModel: "Модель сменилась",
+    dropTtl: "TTL или промах префикса",
+    schemaLeaderboard: "Схемы инструментов по источникам",
+    toolsUnit: "инстр.",
+    copyTrimPrompt: "Копировать промпт для сокращения MCP",
+    copiedTrimPrompt: "Промпт скопирован",
+    recentCalls: "Последние вызовы API",
+    alertContext: "Окно контекста почти заполнено",
+    alertCache: "Попадания в кэш промпта только что упали",
+    alertMcp: "Схемы MCP/коннекторов занимают большую долю",
+    bottleneck: "Узкое место",
+    builtIn: "Встроенные",
+    toolLatency: "Задержка инструментов",
+    pillOpen: "Открыть панель статуса",
     categories: { conversation: "Диалог", mcp: "MCP", memory: "Память", rules: "Правила", skills: "Навыки", subagent_definitions: "Определения субагентов", system_prompt: "Системный промпт", tool_definitions: "Определения инструментов" }
   },
   "fr": {
@@ -469,6 +589,26 @@ const LOCALES = {
     confirmClear: "Confirmer l’effacement",
     cancelClear: "Annuler",
     clearedMaterials: "Contenus effacés",
+    cacheTitle: "Cache et schémas MCP",
+    schemaTokens: "Jetons de schéma",
+    terminalWait: "Attente du terminal",
+    dropAlert: "Cache en baisse",
+    dropCompaction: "Compaction",
+    dropSchema: "Schéma d'outils modifié",
+    dropModel: "Modèle changé",
+    dropTtl: "TTL ou préfixe manqué",
+    schemaLeaderboard: "Schémas d'outils par source",
+    toolsUnit: "outils",
+    copyTrimPrompt: "Copier le prompt d'allègement MCP",
+    copiedTrimPrompt: "Prompt copié",
+    recentCalls: "Derniers appels API",
+    alertContext: "La fenêtre de contexte est presque pleine",
+    alertCache: "Le cache de prompt vient de chuter",
+    alertMcp: "Les schémas MCP/connecteurs pèsent lourd",
+    bottleneck: "Goulot",
+    builtIn: "Intégré",
+    toolLatency: "Latence des outils",
+    pillOpen: "Ouvrir le panneau de statut",
     categories: { conversation: "Conversation", mcp: "MCP", memory: "Mémoire", rules: "Règles", skills: "Skills", subagent_definitions: "Définitions de sous-agents", system_prompt: "Invite système", tool_definitions: "Définitions d'outils" }
   },
   "de": {
@@ -528,6 +668,26 @@ const LOCALES = {
     confirmClear: "Löschen bestätigen",
     cancelClear: "Abbrechen",
     clearedMaterials: "Materialien gelöscht",
+    cacheTitle: "Cache & MCP-Schema",
+    schemaTokens: "Schema-Tokens",
+    terminalWait: "Terminal-Wartezeit",
+    dropAlert: "Cache gesunken",
+    dropCompaction: "Verdichtung",
+    dropSchema: "Tool-Schema geändert",
+    dropModel: "Modell gewechselt",
+    dropTtl: "TTL oder Präfix verfehlt",
+    schemaLeaderboard: "Tool-Schema nach Quelle",
+    toolsUnit: "Tools",
+    copyTrimPrompt: "MCP-Kürzungs-Prompt kopieren",
+    copiedTrimPrompt: "Prompt kopiert",
+    recentCalls: "Letzte API-Aufrufe",
+    alertContext: "Kontextfenster ist fast voll",
+    alertCache: "Prompt-Cache-Treffer sind gerade gesunken",
+    alertMcp: "MCP-/Connector-Schemas belegen viel Platz",
+    bottleneck: "Engpass",
+    builtIn: "Integriert",
+    toolLatency: "Tool-Latenz",
+    pillOpen: "Statusbereich öffnen",
     categories: { conversation: "Konversation", mcp: "MCP", memory: "Memory", rules: "Regeln", skills: "Skills", subagent_definitions: "Subagent-Definitionen", system_prompt: "System-Prompt", tool_definitions: "Tool-Definitionen" }
   },
   "es": {
@@ -587,6 +747,26 @@ const LOCALES = {
     confirmClear: "Confirmar borrado",
     cancelClear: "Cancelar",
     clearedMaterials: "Materiales borrados",
+    cacheTitle: "Caché y esquemas MCP",
+    schemaTokens: "Tokens de esquema",
+    terminalWait: "Espera del terminal",
+    dropAlert: "Caché en descenso",
+    dropCompaction: "Compactación",
+    dropSchema: "Esquema de herramientas cambiado",
+    dropModel: "Modelo cambiado",
+    dropTtl: "TTL o prefijo fallido",
+    schemaLeaderboard: "Esquema de herramientas por origen",
+    toolsUnit: "herramientas",
+    copyTrimPrompt: "Copiar prompt para recortar MCP",
+    copiedTrimPrompt: "Prompt copiado",
+    recentCalls: "Últimas llamadas a la API",
+    alertContext: "La ventana de contexto está casi llena",
+    alertCache: "El acierto de caché acaba de caer",
+    alertMcp: "Los esquemas MCP/conectores ocupan mucho",
+    bottleneck: "Cuello de botella",
+    builtIn: "Integrado",
+    toolLatency: "Latencia de herramientas",
+    pillOpen: "Abrir panel de estado",
     categories: { conversation: "Conversación", mcp: "MCP", memory: "Memoria", rules: "Reglas", skills: "Skills", subagent_definitions: "Definiciones de subagente", system_prompt: "Prompt del sistema", tool_definitions: "Definiciones de herramientas" }
   }
 }
@@ -769,7 +949,114 @@ function computeLedger(breakdown, usage) {
 
 // ── materials payload (Python half) ──────────────────────────────────────────────────────────
 
-const EMPTY_MATERIALS = { files: [], media: [], shell: [], skills: [], tools: [], totalToolCalls: 0, turns: 0, web: [] }
+const EMPTY_CACHE = {
+  has: false,
+  summary: {
+    apiCalls: 0, cacheHitPct: null, latestHitPct: null, latestDropReason: null,
+    inputTokens: 0, cachedTokens: 0, cacheWriteTokens: 0, schemaTokens: 0, schemaToolCount: 0,
+    schemaChanges: 0, compactions: 0, totalToolMs: 0, terminalMs: 0, terminalSharePct: 0, avgTtfbMs: null
+  },
+  groups: [],
+  turns: [],
+  latency: []
+}
+
+const EMPTY_MATERIALS = { cache: EMPTY_CACHE, files: [], media: [], shell: [], skills: [], tools: [], totalToolCalls: 0, turns: 0, web: [] }
+
+function normalizeCache(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return EMPTY_CACHE
+  }
+
+  const s = raw.summary && typeof raw.summary === 'object' ? raw.summary : {}
+  const reason = str(s.latest_drop_reason).trim()
+
+  return {
+    has: true,
+    summary: {
+      apiCalls: num(s.api_calls),
+      cacheHitPct: numOrNull(s.cache_hit_pct),
+      latestHitPct: numOrNull(s.latest_hit_pct),
+      latestDropReason: reason || null,
+      inputTokens: num(s.total_input_tokens),
+      cachedTokens: num(s.total_cached_tokens),
+      cacheWriteTokens: num(s.total_cache_write_tokens),
+      schemaTokens: num(s.schema_tokens),
+      schemaToolCount: num(s.schema_tool_count),
+      schemaChanges: num(s.schema_changes),
+      compactions: num(s.compactions),
+      totalToolMs: num(s.total_tool_ms),
+      terminalMs: num(s.terminal_ms),
+      terminalSharePct: num(s.terminal_share_pct),
+      avgTtfbMs: numOrNull(s.avg_ttfb_ms)
+    },
+    groups: arr(raw.schema_groups)
+      .filter(g => g && str(g.group))
+      .map(g => ({
+        group: str(g.group),
+        kind: str(g.kind).toLowerCase(),
+        toolCount: num(g.tool_count),
+        estTokens: num(g.est_tokens),
+        sharePct: num(g.share_pct)
+      })),
+    turns: arr(raw.recent_turns)
+      .filter(r => r && typeof r === 'object')
+      .map(r => ({
+        call: num(r.call),
+        turnId: str(r.turn_id),
+        model: str(r.model),
+        hitPct: numOrNull(r.hit_pct),
+        dropReason: str(r.drop_reason).trim() || null,
+        llmMs: numOrNull(r.llm_ms),
+        ttfbMs: numOrNull(r.ttfb_ms)
+      })),
+    latency: arr(raw.tool_latency)
+      .filter(r => r && str(r.tool))
+      .map(r => ({ tool: str(r.tool), calls: num(r.calls), totalMs: num(r.total_ms), avgMs: num(r.avg_ms), maxMs: num(r.max_ms) }))
+  }
+}
+
+const isBuiltinGroup = g => /^built-?in/i.test(g.kind) || /^built-?in/i.test(g.group)
+const heavyGroups = cache => cache.groups.filter(g => !isBuiltinGroup(g)).sort((a, b) => b.estTokens - a.estTokens)
+
+const fmtMs = ms => (ms >= 1000 ? `${(ms / 1000).toFixed(ms >= 10000 ? 0 : 1)}s` : `${Math.round(ms)}ms`)
+
+const DROP_KEYS = {
+  compaction: 'dropCompaction',
+  schema_changed: 'dropSchema',
+  model_changed: 'dropModel',
+  ttl_or_prefix_miss: 'dropTtl'
+}
+
+const dropLabel = (t, reason) => (DROP_KEYS[reason] ? t(DROP_KEYS[reason]) : str(reason))
+const groupLabel = (t, g) => (isBuiltinGroup(g) ? t('builtIn') : g.group)
+
+/** Why the statusbar pill should leave its calm state, or null. */
+function computeAlert(t, contextPct, cache) {
+  if (contextPct !== null && contextPct >= 80) {
+    return { tone: contextPct >= 95 ? 'danger' : 'warn', reason: `${t('alertContext')} (${Math.round(contextPct)}%)` }
+  }
+
+  if (cache.summary.latestDropReason) {
+    return { tone: 'warn', reason: `${t('alertCache')}: ${dropLabel(t, cache.summary.latestDropReason)}` }
+  }
+
+  const heavy = cache.groups.find(g => !isBuiltinGroup(g) && g.sharePct >= 25)
+
+  return heavy ? { tone: 'warn', reason: `${t('alertMcp')}: ${heavy.group} (${Math.round(heavy.sharePct)}%)` } : null
+}
+
+function buildTrimPrompt(cache) {
+  const rows = heavyGroups(cache)
+  const total = rows.reduce((sum, g) => sum + g.estTokens, 0)
+
+  return [
+    `My MCP/connector tool schemas cost about ${fmt(total)} tokens on every request (total tool schema: ~${fmt(cache.summary.schemaTokens)} tokens). Heaviest groups:`,
+    ...rows.map(g => `- ${g.group}: ${g.toolCount} tools, ~${fmt(g.estTokens)} tokens per turn (${Math.round(g.sharePct)}% of schema)`),
+    '',
+    'Please review which of these MCP servers/connectors and tools I have not used in this session, and propose which to disable or trim (e.g. via `tools` config / toolsets) to cut per-turn schema tokens and protect prompt-cache hit rate. List what you would disable and wait for my confirmation before changing any config.'
+  ].join('\n')
+}
 
 function normalizeMaterials(raw) {
   if (!raw || typeof raw !== 'object') {
@@ -777,6 +1064,7 @@ function normalizeMaterials(raw) {
   }
 
   return {
+    cache: normalizeCache(raw.cache_profile),
     files: arr(raw.files)
       .filter(file => file && str(file.path))
       .map(file => ({
@@ -908,6 +1196,44 @@ function buildMarkdownSummary(t, data) {
     }
   } else {
     lines.push(`_${t('contextEmpty')}_`)
+  }
+
+  const cache = materials.cache || EMPTY_CACHE
+
+  if (cache.has && (cache.summary.apiCalls > 0 || cache.groups.length > 0)) {
+    const cs = cache.summary
+
+    lines.push('', `## ${t('cacheTitle')}`, '')
+
+    if (cs.apiCalls > 0) {
+      lines.push(`- **${t('cacheHit')}:** ${cs.cacheHitPct === null ? '—' : `${Math.round(cs.cacheHitPct)}%`} (${cs.apiCalls} API calls)`)
+    }
+
+    if (cs.latestDropReason) {
+      lines.push(`- **${t('dropAlert')}:** ${mdText(dropLabel(t, cs.latestDropReason))}`)
+    }
+
+    lines.push(`- **${t('schemaTokens')}:** ~${fmt(cs.schemaTokens)} (${cs.schemaToolCount} ${t('toolsUnit')})`)
+
+    if (cs.totalToolMs > 0) {
+      lines.push(`- **${t('terminalWait')}:** ${Math.round(cs.terminalSharePct)}% (${fmtMs(cs.terminalMs)} / ${fmtMs(cs.totalToolMs)})`)
+    }
+
+    if (cache.groups.length > 0) {
+      lines.push('', `| ${t('schemaLeaderboard')} | ${t('toolsUnit')} | Tokens | % |`, '| --- | ---: | ---: | ---: |')
+
+      for (const g of [...cache.groups].sort((a, b) => b.estTokens - a.estTokens).slice(0, 8)) {
+        lines.push(`| ${mdText(groupLabel(t, g))} | ${g.toolCount} | ~${fmt(g.estTokens)} | ${Math.round(g.sharePct)}% |`)
+      }
+    }
+  }
+
+  if (cache.latency.length > 0) {
+    lines.push('', `## ${t('toolLatency')}`, '', `| ${t('tools')} | Calls | Total | Avg | Max |`, '| --- | ---: | ---: | ---: | ---: |')
+
+    for (const row of cache.latency) {
+      lines.push(`| ${mdText(row.tool)} | ${row.calls} | ${fmtMs(row.totalMs)} | ${fmtMs(row.avgMs)} | ${fmtMs(row.maxMs)} |`)
+    }
   }
 
   const outputs = outputEntries(data.artifacts, materials.media)
@@ -1172,6 +1498,18 @@ function useFocus() {
   }
 }
 
+async function fetchMaterials(ctx, runtimeId, storedId) {
+  const params = new URLSearchParams()
+
+  params.set('session_id', runtimeId || storedId || '')
+
+  if (storedId) {
+    params.set('stored_session_id', storedId)
+  }
+
+  return normalizeMaterials(await ctx.rest(`/materials?${params.toString()}`, { timeoutMs: 8000 }))
+}
+
 function useSessionStatus(ctx) {
   const { runtimeId, storedId } = useFocus()
   const owner = useValue(S.focusedSessionOwner())
@@ -1203,17 +1541,7 @@ function useSessionStatus(ctx) {
 
   const materialsQuery = useQuery({
     enabled: Boolean(runtimeId || storedId),
-    queryFn: async () => {
-      const params = new URLSearchParams()
-
-      params.set('session_id', runtimeId || storedId || '')
-
-      if (storedId) {
-        params.set('stored_session_id', storedId)
-      }
-
-      return normalizeMaterials(await ctx.rest(`/materials?${params.toString()}`, { timeoutMs: 8000 }))
-    },
+    queryFn: () => fetchMaterials(ctx, runtimeId, storedId),
     queryKey: materialsKey,
     refetchInterval: busy && visible ? BUSY_POLL_MS : false,
     refetchOnWindowFocus: false,
@@ -1456,6 +1784,7 @@ function PanelBody({ ctx }) {
       hasSession
         ? jsx(ContextCard, { data })
         : jsx('div', { className: 'hss-card hss-card-pad', children: jsx('p', { className: 'hss-muted', children: t('noSession') }) }),
+      hasSession && jsx(CacheCard, { data }),
       hasSession && jsx(MaterialsSection, { data })
     ]
   })
@@ -1711,6 +2040,185 @@ function ContextCard({ data }) {
   })
 }
 
+// ── cache & MCP schema diagnostics ───────────────────────────────────────────────────────────
+
+function CacheCard({ data }) {
+  const t = useT()
+  const cache = data.materials.cache || EMPTY_CACHE
+  const cs = cache.summary
+  const [open, setOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const timer = useRef(null)
+
+  useEffect(
+    () => () => {
+      if (timer.current) {
+        clearTimeout(timer.current)
+      }
+    },
+    []
+  )
+
+  if (!cache.has || (cs.apiCalls <= 0 && cache.groups.length === 0)) {
+    return null
+  }
+
+  const groups = [...cache.groups].sort((a, b) => b.estTokens - a.estTokens).slice(0, 6)
+  const maxTokens = Math.max(1, ...groups.map(g => g.estTokens))
+  const trimmable = heavyGroups(cache).length > 0
+  const turns = cache.turns.slice(-8)
+
+  const copyPrompt = () => {
+    Promise.resolve(writeClipboardText(buildTrimPrompt(cache)))
+      .then(() => {
+        setCopied(true)
+
+        if (timer.current) {
+          clearTimeout(timer.current)
+        }
+
+        timer.current = setTimeout(() => {
+          timer.current = null
+          setCopied(false)
+        }, SUMMARY_COPIED_MS)
+      })
+      .catch(() => host.notify({ kind: 'error', message: t('copyTrimPrompt') }))
+  }
+
+  const metric = (label, value, tone) =>
+    jsxs('div', { className: 'hss-metric', 'data-tone': tone, children: [jsx('dt', { children: label }), jsx('dd', { className: 'hss-num', children: value })] }, label)
+
+  const metrics = []
+
+  if (cs.apiCalls > 0) {
+    metrics.push(metric(t('cacheHit'), cs.cacheHitPct === null ? '—' : `${Math.round(cs.cacheHitPct)}%`))
+  }
+
+  if (cs.schemaTokens > 0) {
+    metrics.push(metric(t('schemaTokens'), `~${fmt(cs.schemaTokens)}`))
+  }
+
+  if (cs.totalToolMs > 0) {
+    metrics.push(metric(t('terminalWait'), `${Math.round(cs.terminalSharePct)}%`, cs.terminalSharePct >= 50 && cs.terminalMs >= 2000 ? 'warn' : undefined))
+  }
+
+  return jsxs('section', {
+    'aria-label': t('cacheTitle'),
+    className: 'hss-section',
+    children: [
+      jsx('div', {
+        className: 'hss-section-head',
+        children: jsxs('span', {
+          className: 'hss-section-lead',
+          children: [jsx('span', { children: t('cacheTitle') })]
+        })
+      }),
+      jsx('div', {
+        className: 'hss-card hss-card-pad',
+        children: jsxs('div', {
+          className: 'hss-stack',
+          children: [
+            metrics.length > 0 && jsx('dl', { className: 'hss-telemetry', children: metrics }),
+            cs.latestDropReason &&
+              jsxs('p', {
+                className: 'hss-alert-chip',
+                role: 'status',
+                children: [
+                  jsx(Codicon, { name: 'warning', size: '0.75rem' }),
+                  jsx('span', { children: `${t('dropAlert')} · ${dropLabel(t, cs.latestDropReason)}` })
+                ]
+              }),
+            groups.length > 0 &&
+              jsxs('div', {
+                className: 'hss-ledger',
+                children: [
+                  jsx('p', { className: 'hss-group-label', children: t('schemaLeaderboard') }),
+                  groups.map(g =>
+                    jsx(
+                      Tip,
+                      {
+                        label: `${g.group} · ${g.toolCount} ${t('toolsUnit')} · ~${fmt(g.estTokens)} · ${Math.round(g.sharePct)}%`,
+                        children: jsxs('div', {
+                          className: 'hss-schema-row',
+                          'data-heavy': !isBuiltinGroup(g) && g.sharePct >= 25 ? '' : undefined,
+                          tabIndex: 0,
+                          children: [
+                            jsx('span', { className: 'hss-truncate', children: groupLabel(t, g) }),
+                            jsx('span', { className: 'hss-meta-sep hss-num', children: `${g.toolCount} ${t('toolsUnit')}` }),
+                            jsx('span', { className: 'hss-tokens hss-num', children: `~${fmt(g.estTokens)}` }),
+                            jsx('span', { className: 'hss-pct hss-num', children: `${Math.round(g.sharePct)}%` }),
+                            jsx('span', {
+                              'aria-hidden': true,
+                              className: 'hss-schema-track',
+                              children: jsx('span', { style: { width: `${(g.estTokens / maxTokens) * 100}%` } })
+                            })
+                          ]
+                        })
+                      },
+                      g.group
+                    )
+                  )
+                ]
+              }),
+            jsxs('div', {
+              className: 'hss-cache-actions',
+              children: [
+                trimmable &&
+                  jsxs('button', {
+                    className: 'hss-confirm-btn',
+                    onClick: copyPrompt,
+                    type: 'button',
+                    children: [
+                      jsx(Codicon, { name: copied ? 'check' : 'copy', size: '0.75rem' }),
+                      jsx('span', { children: copied ? t('copiedTrimPrompt') : t('copyTrimPrompt') })
+                    ]
+                  }),
+                turns.length > 0 &&
+                  jsxs('button', {
+                    'aria-expanded': open,
+                    className: 'hss-disclosure-btn',
+                    onClick: () => setOpen(v => !v),
+                    type: 'button',
+                    children: [
+                      jsx('span', { children: t('recentCalls') }),
+                      jsx(Codicon, { name: open ? 'chevron-up' : 'chevron-down', size: '0.75rem' })
+                    ]
+                  })
+              ]
+            }),
+            open &&
+              turns.length > 0 &&
+              jsx('div', {
+                className: 'hss-ledger',
+                children: turns.map(r =>
+                  jsxs(
+                    'div',
+                    {
+                      className: 'hss-call-row',
+                      children: [
+                        jsx('span', { className: 'hss-num hss-call-n', children: `#${r.call}` }),
+                        jsx('span', {
+                          'aria-hidden': true,
+                          className: 'hss-schema-track hss-call-bar',
+                          'data-drop': r.dropReason ? '' : undefined,
+                          children: jsx('span', { style: { width: `${clampPct(r.hitPct || 0)}%` } })
+                        }),
+                        jsx('span', { className: 'hss-pct hss-num', children: r.hitPct === null ? '—' : `${Math.round(r.hitPct)}%` }),
+                        jsx('span', { className: 'hss-call-tag hss-truncate', children: r.dropReason ? dropLabel(t, r.dropReason) : '' }),
+                        jsx('span', { className: 'hss-tokens hss-num', children: r.llmMs === null ? '' : fmtMs(r.llmMs) })
+                      ]
+                    },
+                    `${r.call}:${r.turnId}`
+                  )
+                )
+              })
+          ]
+        })
+      })
+    ]
+  })
+}
+
 // ── materials ────────────────────────────────────────────────────────────────────────────────
 
 function MaterialsSection({ data }) {
@@ -1953,6 +2461,8 @@ function MaterialsSection({ data }) {
   const shown =
     activeFilter === 'all' ? pool.filter(key => rows[key].length > 0) : rows[activeFilter].length > 0 ? [activeFilter] : []
   const maxCalls = Math.max(1, ...materials.tools.map(tool => tool.calls))
+  const latencyBy = new Map((materials.cache ? materials.cache.latency : []).map(row => [row.tool, row]))
+  const cacheSummary = (materials.cache || EMPTY_CACHE).summary
 
   const copyCommand = raw => {
     const state = life.current
@@ -2113,8 +2623,11 @@ function MaterialsSection({ data }) {
           )
         })
       case 'tools':
-        return rows.tools.slice(0, limit).map(tool =>
-          jsxs(
+        return rows.tools.slice(0, limit).map(tool => {
+          const lat = latencyBy.get(tool.name)
+          const bottleneck = tool.name === 'terminal' && cacheSummary.terminalSharePct >= 50 && cacheSummary.terminalMs >= 2000
+
+          return jsxs(
             'div',
             {
               className: 'hss-mrow',
@@ -2127,13 +2640,19 @@ function MaterialsSection({ data }) {
                   className: 'hss-tool-track',
                   children: jsx('span', { style: { width: `${(tool.calls / maxCalls) * 100}%` } })
                 }),
+                bottleneck && jsx('span', { className: 'hss-badge', children: t('bottleneck') }),
+                lat &&
+                  jsx(Tip, {
+                    label: `${t('toolLatency')} · max ${fmtMs(lat.maxMs)}`,
+                    children: jsx('span', { className: 'hss-mrow-meta hss-num', tabIndex: 0, children: `${fmtMs(lat.totalMs)} / ${fmtMs(lat.avgMs)}` })
+                  }),
                 tool.errors > 0 && jsx('span', { className: 'hss-flag hss-num', children: `${tool.errors}!` }),
                 jsx('span', { className: 'hss-mrow-meta hss-num', children: String(tool.calls) })
               ]
             },
             tool.name
           )
-        )
+        })
       default:
         return null
     }
@@ -2273,10 +2792,27 @@ function StatusPill() {
   const t = useT()
   const usage = useValue(S.focusedUsage())
   const busy = Boolean(useValue(S.busy()))
+  const { runtimeId, storedId } = useFocus()
+  const ctx = pluginCtx
+
+  // Shares the panel's query key, so the pill and the panel never fetch twice.
+  const materialsQuery = useQuery({
+    enabled: Boolean(ctx && (runtimeId || storedId)),
+    queryFn: () => fetchMaterials(ctx, runtimeId, storedId),
+    queryKey: [QK, 'materials', runtimeId || '', storedId || ''],
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 3000
+  })
+
+  const cache = (materialsQuery.data && materialsQuery.data.cache) || EMPTY_CACHE
   const percent = usage && positive(usage.context_max) ? clampPct(num(usage.context_percent) || (num(usage.context_used) / usage.context_max) * 100) : null
   const rounded = percent === null ? null : Math.round(percent)
-  const tone = rounded === null ? undefined : rounded >= 95 ? 'danger' : rounded >= 80 ? 'warn' : undefined
-  const label = rounded === null ? t('openStatusPanel') : `${t('contextPill', rounded)} · ${t('openStatusPanel')}`
+  const alert = computeAlert(t, percent, cache)
+  const tone = alert ? alert.tone : undefined
+  const hit = cache.summary.apiCalls > 0 && cache.summary.cacheHitPct !== null ? Math.round(cache.summary.cacheHitPct) : null
+  const base = rounded === null ? t('openStatusPanel') : `${t('contextPill', rounded)} · ${t('openStatusPanel')}`
+  const label = alert ? `${alert.reason} — ${base}` : base
 
   return jsx(Tip, {
     label,
@@ -2288,8 +2824,9 @@ function StatusPill() {
       type: 'button',
       children: [
         jsx('span', { 'aria-hidden': true, className: 'hss-pill-dot', 'data-live': busy ? 'true' : undefined }),
-        jsx(Codicon, { name: 'pulse', size: '0.75rem' }),
-        rounded !== null && jsx('span', { className: 'hss-num', children: `${usage.context_estimated ? '~' : ''}${rounded}%` })
+        jsx(Codicon, { name: alert ? 'warning' : 'pulse', size: '0.75rem' }),
+        rounded !== null &&
+          jsx('span', { className: 'hss-num', children: `CTX ${usage.context_estimated ? '~' : ''}${rounded}%${hit !== null ? ` · ${hit}%` : ''}` })
       ]
     })
   })
@@ -2435,6 +2972,22 @@ const CSS = `
 .hss-flag{flex-shrink:0;color:var(--hss-danger);font-family:var(--hss-font-signal);font-size:var(--hss-fs-meta)}
 .hss-tool-track{width:3rem;height:.25rem;flex-shrink:0;overflow:hidden;border-radius:var(--hss-radius-round);background:var(--hss-track)}
 .hss-tool-track > span{display:block;height:100%;border-radius:var(--hss-radius-round);background:var(--hss-ink-3)}
+.hss-metric[data-tone='warn'] dd{color:var(--hss-warn)}
+.hss-alert-chip{display:flex;align-items:center;gap:.375rem;margin:0;padding:.3125rem .625rem;border-radius:var(--hss-radius-round);background:color-mix(in srgb, var(--hss-warn) 14%, transparent);color:var(--hss-warn);font-size:var(--hss-fs-meta);line-height:1.3}
+.hss-schema-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto 2.25rem;align-items:center;gap:.5rem;padding:.25rem 0 .5rem;color:var(--hss-ink);font-size:var(--hss-fs-meta)}
+.hss-schema-row[data-heavy]{color:var(--hss-warn)}
+.hss-schema-track{display:block;height:.25rem;overflow:hidden;border-radius:var(--hss-radius-round);background:var(--hss-track)}
+.hss-schema-row .hss-schema-track{position:absolute;inset-inline:0;bottom:.125rem}
+.hss-schema-track > span{display:block;height:100%;border-radius:var(--hss-radius-round);background:var(--hss-brand-ink)}
+.hss-schema-row[data-heavy] .hss-schema-track > span{background:var(--hss-warn)}
+.hss-cache-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem}
+.hss-confirm-btn .hss-mrow-icon{margin-inline-end:.25rem}
+.hss-confirm-btn{gap:.3125rem}
+.hss-call-row{display:grid;grid-template-columns:2rem minmax(2rem,1fr) 2.25rem minmax(0,auto) 3rem;align-items:center;gap:.5rem;min-height:1.5rem;color:var(--hss-ink-2);font-size:var(--hss-fs-meta)}
+.hss-call-n{color:var(--hss-ink-3);font-family:var(--hss-font-signal)}
+.hss-call-bar[data-drop] > span{background:var(--hss-warn)}
+.hss-call-tag{color:var(--hss-warn);font-size:.6875rem}
+.hss-badge{flex-shrink:0;padding:.0625rem .375rem;border-radius:var(--hss-radius-round);background:color-mix(in srgb, var(--hss-warn) 16%, transparent);color:var(--hss-warn);font-size:.6875rem;line-height:1.3}
 .hss-hint{display:flex;gap:.5rem;margin-inline:calc(-1 * var(--hss-inset));padding:.625rem var(--hss-inset);border-radius:var(--hss-card-radius);background:var(--hss-control-bg);color:var(--hss-ink-3);font-size:var(--hss-fs-meta);line-height:1.45}
 .hss-hint p{margin:0}
 .hss-hint-icon{flex-shrink:0;margin-top:.0625rem}
