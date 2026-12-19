@@ -51,7 +51,7 @@ Data lives in `$HERMES_HOME/plugin-data/session-status/`, one file per session
 100 sessions and up to 200 items per category. It makes no network calls, reads
 no API keys, and registers no tools.
 
-## New in 0.2
+## New in 1.1
 
 - **`cache_profile`** on `GET /materials`: `summary`, `schema_groups`, `recent_turns` (last 100 API calls) and `tool_latency`. Existing fields are unchanged.
 - Hooks: `pre_api_request`, `post_api_request` and `post_compaction` join `on_session_start` and `post_tool_call`. `turns` now counts distinct `turn_id`s seen in `post_api_request`; `on_session_start` no longer increments it.
