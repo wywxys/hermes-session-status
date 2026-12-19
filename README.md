@@ -12,7 +12,7 @@ One plugin, five core hooks, no network calls:
 - **Tool latency**: real per-tool `duration_ms`, and how much of tool time is `terminal`.
 - **Compaction lineage**: rotating compactions (`old_session_id` to new) stay one session.
 - **Speed & cost**: real output speed (`avg_tps` over the last 10 calls, `latest_tps`, in tok/s) and a public list-price estimate `est_cost_usd` (an estimate from a built-in rate card, not a bill).
-- **Materials**: files, media, web, skills, shell commands and tool counts, as before.
+- **Materials (live + historical backfill)**: files, media/images, web links & searches, skills, shell commands and tool counts — backfilled automatically from `session.history` for older conversations and merged with live hooks.
 
 ## Install
 

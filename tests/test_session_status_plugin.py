@@ -53,7 +53,7 @@ def test_plugin_yaml():
     yaml = pytest.importorskip("hermes_yaml")
     data = yaml.safe_load((ROOT / "plugin.yaml").read_text())
     assert data["name"] == "session-status"
-    assert data["version"] == "0.2.0"
+    assert data["version"] == "1.1.0"
     assert data["author"] == "Yashan Xiang (@wywxys)"
     assert data["license"] == "MIT"
     assert data["requires_hermes"] == ">=1.0.0"
@@ -354,7 +354,7 @@ def test_api_router_exports():
 def test_api_health(client):
     r = client.get("/api/plugins/session-status/health")
     assert r.status_code == 200
-    assert r.json() == {"ok": True, "plugin": "session-status", "version": "0.2.0"}
+    assert r.json() == {"ok": True, "plugin": "session-status", "version": "1.1.0"}
 
 
 def test_api_materials_empty(client):

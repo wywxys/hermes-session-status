@@ -1,8 +1,9 @@
 /**
- * Session Status v0.2.0 — right-rail panel for the focused chat: live status, the context window
- * (share bar, two-group ledger, context files, telemetry) and the materials the conversation
- * touched (files, outputs, web, skills, shell, tools). v0.2.0 adds a Markdown summary export
- * (clipboard) and an inline two-step "clear session materials" action.
+ * Session Status v1.1.0 — right-rail panel for the focused chat: live status, the context window
+ * (share bar, two-group ledger, context files, telemetry), prompt-cache & MCP schema diagnostics,
+ * and the materials the conversation touched (files, outputs, web, skills, shell, tools).
+ * v1.1.0 adds `session.history` backfill for existing chats, real cache-drop & MCP schema token
+ * attribution, Copy Markdown / Copy MCP Trim Prompt exports, and inline clear.
  *
  * Plain ESM, no build step: UI is written with `jsx`/`jsxs` from `react/jsx-runtime`, and the
  * only imports are `@hermes/plugin-sdk`, `react` and `react/jsx-runtime`. Every read goes

@@ -1,5 +1,5 @@
 name: session-status
-version: "0.2.0"
+version: "1.1.0"
 description: >-
   See what is eating your Hermes context, why prompt cache dropped, which MCP
   server bloats your tool schema, and every file, URL and command the session
