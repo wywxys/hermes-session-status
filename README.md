@@ -11,6 +11,7 @@ One plugin, five core hooks, no network calls:
 - **Prompt cache hit/drop diagnosis**: per-call hit %, and a drop reason (`compaction`, `schema_changed`, `model_changed`, `ttl_or_prefix_miss`).
 - **Tool latency**: real per-tool `duration_ms`, and how much of tool time is `terminal`.
 - **Compaction lineage**: rotating compactions (`old_session_id` to new) stay one session.
+- **Speed & cost**: real output speed (`avg_tps` over the last 10 calls, `latest_tps`, in tok/s) and a public list-price estimate `est_cost_usd` (an estimate from a built-in rate card, not a bill).
 - **Materials**: files, media, web, skills, shell commands and tool counts, as before.
 
 ## Install
@@ -35,7 +36,7 @@ Light theme:
 For every session, after each tool call, the plugin saves:
 
 - file paths passed to `read_file`, `write_file`, `patch` and `search_files`
-- `MEDIA:` paths and file-output URLs in tool results
+- `MEDIA:` paths and file-output URLs in tool results, `::preview{file="..."}` and markdown `![](https://...)` images, and `vision_analyze` / `image_url` / `image_path` arguments (local paths and `http(s)` only, never `data:`)
 - web search queries and `http(s)` URLs (other schemes are dropped)
 - skill names from `skill_view` and `skill_manage`
 - shell commands from `terminal`, cut at 500 characters, with exit code and status when the result has them

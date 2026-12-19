@@ -107,8 +107,10 @@ const LOCALES = {
     togglePanel: "Toggle session status panel",
     contextPill: percent => `Context ${percent}%`,
     noSession: "Open or start a chat to see its status, context window and materials.",
-    pythonHintTitle: "Live materials are off",
-    pythonHint: "Enable the Session Status Python half to record Files, Web, Skills, Shell and Tools. Context window, live status and Artifacts keep working without it.",
+    pythonHintTitle: "Live MCP profiling needs the Python half",
+    pythonHint: "Materials are read from the chat transcript. Enable the Session Status Python half for live MCP schema and per-call cache profiling.",
+    costEstimatedTip: "Estimated at public API list rates; custom or subscription routes may bill differently.",
+    speedPendingTip: "Output speed (tok/s) is measured on the next model reply.",
     copyMarkdown: "Copy Markdown summary",
     copiedMarkdown: "Summary copied",
     clearMaterials: "Clear session materials",
@@ -186,8 +188,10 @@ const LOCALES = {
     togglePanel: "切换会话状态面板",
     contextPill: percent => `上下文 ${percent}%`,
     noSession: "打开或新建一个聊天，即可查看其状态、上下文窗口和资料。",
-    pythonHintTitle: "实时资料记录未开启",
-    pythonHint: "启用 Session Status 的 Python 部分即可记录文件、网页、技能、Shell 和工具。上下文窗口、实时状态和产出物（Artifacts）不依赖它，照常可用。",
+    pythonHintTitle: "实时 MCP 分析需要 Python 部分",
+    pythonHint: "资料已从对话记录读取。启用 Session Status 的 Python 部分后，可获得实时 MCP schema 与逐次调用的缓存分析。",
+    costEstimatedTip: "按公开 API 标价估算；自定义或订阅线路的实际计费可能不同。",
+    speedPendingTip: "输出速度（tok/s）将在模型下一次回复时测得。",
     copyMarkdown: "复制 Markdown 摘要",
     copiedMarkdown: "摘要已复制",
     clearMaterials: "清除会话资料",
@@ -265,8 +269,10 @@ const LOCALES = {
     togglePanel: "切換對話狀態面板",
     contextPill: percent => `上下文 ${percent}%`,
     noSession: "開啟或新增對話，即可查看其狀態、上下文視窗與資料。",
-    pythonHintTitle: "即時資料記錄未開啟",
-    pythonHint: "啟用 Session Status 的 Python 部分即可記錄檔案、網頁、技能、Shell 與工具。上下文視窗、即時狀態與產出物（Artifacts）不需要它，照常可用。",
+    pythonHintTitle: "即時 MCP 分析需要 Python 部分",
+    pythonHint: "資料已從對話記錄讀取。啟用 Session Status 的 Python 部分後，可取得即時 MCP schema 與逐次呼叫的快取分析。",
+    costEstimatedTip: "依公開 API 標價估算；自訂或訂閱線路的實際計費可能不同。",
+    speedPendingTip: "輸出速度（tok/s）將在模型下一次回覆時測得。",
     copyMarkdown: "複製 Markdown 摘要",
     copiedMarkdown: "摘要已複製",
     clearMaterials: "清除對話資料",
@@ -344,8 +350,10 @@ const LOCALES = {
     togglePanel: "セッションステータスパネルを切り替え",
     contextPill: percent => `コンテキスト ${percent}%`,
     noSession: "チャットを開くか新しく始めると、ステータス、コンテキストウィンドウ、資料が表示されます。",
-    pythonHintTitle: "ライブ資料の記録はオフです",
-    pythonHint: "Session Status の Python 側を有効にすると、ファイル、ウェブ、スキル、シェル、ツールが記録されます。コンテキストウィンドウ、ライブステータス、アーティファクトはそのまま使えます。",
+    pythonHintTitle: "ライブ MCP 分析には Python 側が必要です",
+    pythonHint: "資料は会話の履歴から読み取っています。Session Status の Python 側を有効にすると、ライブの MCP スキーマと呼び出しごとのキャッシュ分析が使えます。",
+    costEstimatedTip: "公開 API の定価で推定しています。カスタムやサブスクリプション経路では請求が異なる場合があります。",
+    speedPendingTip: "出力速度（tok/s）は次のモデル応答で計測されます。",
     copyMarkdown: "Markdown サマリーをコピー",
     copiedMarkdown: "サマリーをコピーしました",
     clearMaterials: "セッションの資料を消去",
@@ -423,8 +431,10 @@ const LOCALES = {
     togglePanel: "تبديل لوحة حالة الجلسة",
     contextPill: percent => `السياق ${percent}%`,
     noSession: "افتح محادثة أو ابدأ واحدة لعرض حالتها ونافذة السياق ومواردها.",
-    pythonHintTitle: "تسجيل الموارد المباشر متوقف",
-    pythonHint: "فعّل جزء Python من Session Status لتسجيل الملفات والويب والمهارات وShell والأدوات. تبقى نافذة السياق والحالة المباشرة والمخرجات (Artifacts) تعمل بدونه.",
+    pythonHintTitle: "تحليل MCP المباشر يتطلب جزء Python",
+    pythonHint: "تُقرأ الموارد من سجل المحادثة. فعّل جزء Python من Session Status للحصول على مخطط MCP المباشر وتحليل ذاكرة التخزين المؤقت لكل استدعاء.",
+    costEstimatedTip: "تقدير بحسب أسعار API العامة؛ قد تختلف الفوترة في المسارات المخصصة أو الاشتراكات.",
+    speedPendingTip: "تُقاس سرعة الإخراج (tok/s) عند الرد التالي للنموذج.",
     copyMarkdown: "نسخ ملخص Markdown",
     copiedMarkdown: "تم نسخ الملخص",
     clearMaterials: "مسح موارد الجلسة",
@@ -502,8 +512,10 @@ const LOCALES = {
     togglePanel: "Показать или скрыть панель статуса сессии",
     contextPill: percent => `Контекст ${percent}%`,
     noSession: "Откройте или начните чат, чтобы увидеть его статус, окно контекста и материалы.",
-    pythonHintTitle: "Запись материалов выключена",
-    pythonHint: "Включите Python-часть Session Status, чтобы записывать файлы, веб, навыки, Shell и инструменты. Окно контекста, живой статус и артефакты работают и без неё.",
+    pythonHintTitle: "Для живого анализа MCP нужна Python-часть",
+    pythonHint: "Материалы читаются из истории чата. Включите Python-часть Session Status для живой схемы MCP и анализа кэша по каждому вызову.",
+    costEstimatedTip: "Оценка по публичным тарифам API; для своих или подписочных маршрутов счёт может отличаться.",
+    speedPendingTip: "Скорость вывода (tok/s) будет измерена при следующем ответе модели.",
     copyMarkdown: "Копировать сводку в Markdown",
     copiedMarkdown: "Сводка скопирована",
     clearMaterials: "Очистить материалы сессии",
@@ -581,8 +593,10 @@ const LOCALES = {
     togglePanel: "Afficher ou masquer le panneau de statut",
     contextPill: percent => `Contexte ${percent} %`,
     noSession: "Ouvrez ou démarrez une discussion pour voir son état, sa fenêtre de contexte et ses contenus.",
-    pythonHintTitle: "Enregistrement des contenus désactivé",
-    pythonHint: "Activez la partie Python de Session Status pour enregistrer fichiers, web, compétences, shell et outils. La fenêtre de contexte, le statut en direct et les artefacts fonctionnent sans elle.",
+    pythonHintTitle: "L’analyse MCP en direct requiert la partie Python",
+    pythonHint: "Les contenus sont lus depuis la conversation. Activez la partie Python de Session Status pour le schéma MCP en direct et l’analyse du cache par appel.",
+    costEstimatedTip: "Estimé aux tarifs publics de l’API ; les routes personnalisées ou par abonnement peuvent être facturées autrement.",
+    speedPendingTip: "La vitesse de sortie (tok/s) sera mesurée à la prochaine réponse du modèle.",
     copyMarkdown: "Copier le résumé Markdown",
     copiedMarkdown: "Résumé copié",
     clearMaterials: "Effacer les contenus de la session",
@@ -660,8 +674,10 @@ const LOCALES = {
     togglePanel: "Statusbereich ein- oder ausblenden",
     contextPill: percent => `Kontext ${percent} %`,
     noSession: "Öffne oder starte einen Chat, um Status, Kontextfenster und Materialien zu sehen.",
-    pythonHintTitle: "Live-Materialien sind aus",
-    pythonHint: "Aktiviere den Python-Teil von Session Status, um Dateien, Web, Skills, Shell und Tools aufzuzeichnen. Kontextfenster, Live-Status und Artefakte funktionieren auch ohne ihn.",
+    pythonHintTitle: "Live-MCP-Analyse braucht den Python-Teil",
+    pythonHint: "Materialien werden aus dem Chatverlauf gelesen. Aktiviere den Python-Teil von Session Status für das Live-MCP-Schema und Cache-Profile pro Aufruf.",
+    costEstimatedTip: "Geschätzt nach öffentlichen API-Listenpreisen; eigene oder Abo-Routen können anders abrechnen.",
+    speedPendingTip: "Die Ausgabegeschwindigkeit (tok/s) wird bei der nächsten Modellantwort gemessen.",
     copyMarkdown: "Markdown-Zusammenfassung kopieren",
     copiedMarkdown: "Zusammenfassung kopiert",
     clearMaterials: "Sitzungsmaterialien löschen",
@@ -739,8 +755,10 @@ const LOCALES = {
     togglePanel: "Mostrar u ocultar el panel de estado",
     contextPill: percent => `Contexto ${percent} %`,
     noSession: "Abre o inicia un chat para ver su estado, su ventana de contexto y sus materiales.",
-    pythonHintTitle: "El registro de materiales está desactivado",
-    pythonHint: "Activa la parte de Python de Session Status para registrar archivos, web, habilidades, shell y herramientas. La ventana de contexto, el estado en vivo y los artefactos siguen funcionando sin ella.",
+    pythonHintTitle: "El análisis MCP en vivo requiere la parte de Python",
+    pythonHint: "Los materiales se leen del historial del chat. Activa la parte de Python de Session Status para el esquema MCP en vivo y el perfil de caché por llamada.",
+    costEstimatedTip: "Estimado con tarifas públicas de la API; las rutas personalizadas o de suscripción pueden facturar distinto.",
+    speedPendingTip: "La velocidad de salida (tok/s) se mide en la próxima respuesta del modelo.",
     copyMarkdown: "Copiar resumen en Markdown",
     copiedMarkdown: "Resumen copiado",
     clearMaterials: "Borrar materiales de la sesión",
@@ -807,6 +825,15 @@ const pct = value =>
   `${Math.max(0, Math.min(100, value * 100)).toFixed(value > 0 && value < 0.001 ? 1 : 0)}%`
 
 const usd = value => `$${value.toFixed(value < 1 ? 3 : 2)}`
+const usdEstimate = value => `~$${value.toFixed(value < 0.01 ? 4 : 2)}`
+const costText = ledger =>
+  ledger.costUsd === null || ledger.costUsd === undefined
+    ? '—'
+    : ledger.costUsd === 0
+      ? '$0.00'
+      : ledger.costEstimated
+        ? usdEstimate(ledger.costUsd)
+        : usd(ledger.costUsd)
 
 /** Only http(s) ever reaches `openExternalLink` — never javascript:, data:, file: or blob:. */
 function isHttp(value) {
@@ -889,7 +916,64 @@ const opLabelFor = (t, op) => (OP_KEYS[op] ? t(OP_KEYS[op]) : op)
 
 // ── context ledger (ported from the core status pane) ────────────────────────────────────────
 
-function computeLedger(breakdown, usage) {
+/** (input, cache_read, cache_write, output) USD per 1M tokens — MUST match materials.py::_rate_card. */
+function publicRate(model) {
+  const m = str(model).toLowerCase()
+
+  if (!m) {
+    return null
+  }
+
+  if (m.includes('opus')) {
+    return [15.0, 1.5, 18.75, 75.0]
+  }
+
+  if (m.includes('sonnet')) {
+    return [3.0, 0.3, 3.75, 15.0]
+  }
+
+  if (m.includes('haiku')) {
+    return [0.8, 0.08, 1.0, 4.0]
+  }
+
+  if (m.includes('gemini')) {
+    return /pro|carbon|ultra/.test(m) ? [1.25, 0.31, 1.25, 10.0] : [0.3, 0.075, 0.3, 2.5]
+  }
+
+  if (m.includes('mini') || m.includes('nano')) {
+    return [0.15, 0.075, 0.15, 0.6]
+  }
+
+  if (m.includes('deepseek')) {
+    return [0.27, 0.07, 0.27, 1.1]
+  }
+
+  if (/gpt-5|gpt-6|astra|claude|\bo3\b|\bo4\b/.test(m)) {
+    return [2.5, 0.625, 2.5, 10.0]
+  }
+
+  return [2.0, 0.5, 2.0, 8.0]
+}
+
+function estimatePublicCostUsd(model, uncachedInput, cacheRead, cacheWrite, outputTokens) {
+  const rate = publicRate(model)
+
+  if (!rate) {
+    return 0
+  }
+
+  const n = v => {
+    const x = Number(v)
+
+    return Number.isFinite(x) && x > 0 ? Math.floor(x) : 0
+  }
+
+  const total = n(uncachedInput) * rate[0] + n(cacheRead) * rate[1] + n(cacheWrite) * rate[2] + n(outputTokens) * rate[3]
+
+  return total / 1e6
+}
+
+function computeLedger(breakdown, usage, cache, model) {
   const breakdownLimit = positive(breakdown && breakdown.context_max)
   const categories = arr(breakdown && breakdown.categories)
     .filter(category => category && typeof category.id === 'string')
@@ -920,6 +1004,88 @@ function computeLedger(breakdown, usage) {
     percent = num(usage && usage.context_percent) || (limit > 0 ? (used / limit) * 100 : 0)
   }
 
+  const cs = cache && cache.summary ? cache.summary : null
+  const cacheHitPct =
+    numOrNull(usage && usage.cache_hit_pct) ?? (cs && cs.apiCalls > 0 ? cs.cacheHitPct : null)
+
+  // Gateway `tui_usage` sends `prompt` (= full prompt_tokens), `input` (= uncached_input, EXCEPT when
+  // uncached_input == 0 where `0 or prompt_tokens` falls back to full `prompt`), `output`, and `cache_hit_pct`
+  // (= round(cache_read / prompt * 100)); `cache_read` / `cache_write` may or may not be present explicitly.
+  let uncachedInput
+  let cacheRead
+  let cacheWrite
+  let outputTokens
+
+  const hasUsageTokens = Boolean(
+    usage && (num(usage.prompt) || num(usage.input) || num(usage.output) || num(usage.cache_read) || num(usage.cache_write))
+  )
+
+  if (hasUsageTokens) {
+    const rawInput = num(usage.input)
+    const rawOutput = num(usage.output)
+    const promptTotal =
+      num(usage.prompt) || Math.max(rawInput, num(usage.total) - rawOutput - num(usage.reasoning))
+    const hasExplicitCache =
+      (usage.cache_read !== undefined && usage.cache_read !== null) ||
+      (usage.cache_write !== undefined && usage.cache_write !== null)
+
+    outputTokens = rawOutput
+
+    if (hasExplicitCache) {
+      cacheRead = num(usage.cache_read)
+      cacheWrite = num(usage.cache_write)
+      uncachedInput = promptTotal > 0 ? Math.max(0, promptTotal - cacheRead - cacheWrite) : rawInput
+    } else if (promptTotal > 0) {
+      const pct = clampPct(num(usage.cache_hit_pct))
+
+      cacheRead = pct > 0 ? Math.round((promptTotal * pct) / 100) : 0
+
+      if (pct >= 100 || (rawInput === promptTotal && cacheRead > 0)) {
+        // `tui_usage` fell back from `input_tokens == 0` to `prompt_tokens`.
+        uncachedInput = 0
+        cacheWrite = Math.max(0, promptTotal - cacheRead)
+      } else {
+        uncachedInput = Math.min(rawInput, Math.max(0, promptTotal - cacheRead))
+        cacheWrite = Math.max(0, promptTotal - uncachedInput - cacheRead)
+      }
+    } else {
+      uncachedInput = rawInput
+      cacheRead = 0
+      cacheWrite = 0
+    }
+  } else {
+    // Python cache summary: total_input_tokens is the full prompt incl. cache read/write.
+    cacheRead = num(cs && cs.cachedTokens)
+    cacheWrite = num(cs && cs.cacheWriteTokens)
+    uncachedInput = Math.max(0, num(cs && cs.inputTokens) - cacheRead - cacheWrite)
+    outputTokens = num(cs && cs.outputTokens)
+  }
+
+  const inputTokens = uncachedInput + cacheRead + cacheWrite
+
+  const avgTps = positive(usage && usage.avg_tps) || positive(cs && cs.avgTps) || positive(cs && cs.latestTps) || null
+  let costUsd = null
+  let costEstimated = false
+  const usageCalls = num(usage && usage.calls)
+  const pythonCoversAllCalls = Boolean(
+    cs && cs.apiCalls > 0 && cs.estCostUsd !== null && cs.estCostUsd !== undefined && Number.isFinite(cs.estCostUsd) && cs.apiCalls >= usageCalls
+  )
+
+  if (usage && typeof usage.cost_usd === 'number' && Number.isFinite(usage.cost_usd) && usage.cost_usd >= 0) {
+    costUsd = usage.cost_usd
+  } else if (usage && usage.plan_gauge) {
+    costUsd = 0 // subscription plan: never invent an estimate
+  } else if (pythonCoversAllCalls) {
+    costUsd = cs.estCostUsd
+    costEstimated = true
+  } else if (uncachedInput + cacheRead + cacheWrite + outputTokens > 0) {
+    costUsd = estimatePublicCostUsd(model, uncachedInput, cacheRead, cacheWrite, outputTokens)
+    costEstimated = true
+  } else if (cs && cs.estCostUsd !== null && cs.estCostUsd !== undefined && Number.isFinite(cs.estCostUsd)) {
+    costUsd = cs.estCostUsd
+    costEstimated = true
+  }
+
   const segments = categories.map(({ category, tokens }) => ({
     id: category.id,
     label: str(category.label) || category.id,
@@ -937,12 +1103,13 @@ function computeLedger(breakdown, usage) {
     segments,
     conversationSegments: segments.filter(segment => segment.group === 'conversation'),
     setupSegments: segments.filter(segment => segment.group === 'setup'),
-    cacheHitPct: numOrNull(usage && usage.cache_hit_pct),
-    inputTokens: num(usage && usage.input),
-    outputTokens: num(usage && usage.output),
-    avgTps: positive(usage && usage.avg_tps),
-    costUsd: positive(usage && usage.cost_usd),
-    compressions: num(usage && usage.compressions),
+    cacheHitPct,
+    inputTokens,
+    outputTokens,
+    avgTps,
+    costUsd,
+    costEstimated,
+    compressions: Math.max(num(usage && usage.compressions), num(cs && cs.compactions)),
     contextFiles: arr(breakdown && breakdown.context_files).filter(file => file && (file.path || file.label))
   }
 }
@@ -954,7 +1121,8 @@ const EMPTY_CACHE = {
   summary: {
     apiCalls: 0, cacheHitPct: null, latestHitPct: null, latestDropReason: null,
     inputTokens: 0, cachedTokens: 0, cacheWriteTokens: 0, schemaTokens: 0, schemaToolCount: 0,
-    schemaChanges: 0, compactions: 0, totalToolMs: 0, terminalMs: 0, terminalSharePct: 0, avgTtfbMs: null
+    schemaChanges: 0, compactions: 0, totalToolMs: 0, terminalMs: 0, terminalSharePct: 0, avgTtfbMs: null,
+    avgTps: null, latestTps: null, outputTokens: 0, estCostUsd: null
   },
   groups: [],
   turns: [],
@@ -988,7 +1156,11 @@ function normalizeCache(raw) {
       totalToolMs: num(s.total_tool_ms),
       terminalMs: num(s.terminal_ms),
       terminalSharePct: num(s.terminal_share_pct),
-      avgTtfbMs: numOrNull(s.avg_ttfb_ms)
+      avgTtfbMs: numOrNull(s.avg_ttfb_ms),
+      avgTps: positive(s.avg_tps),
+      latestTps: positive(s.latest_tps),
+      outputTokens: num(s.total_output_tokens),
+      estCostUsd: numOrNull(s.est_cost_usd)
     },
     groups: arr(raw.schema_groups)
       .filter(g => g && str(g.group))
@@ -1105,6 +1277,368 @@ function normalizeMaterials(raw) {
         value: str(item.value)
       }))
   }
+}
+
+// ── transcript backfill (session.history) ────────────────────────────────────────────────────
+
+const PREVIEW_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'pdf', 'html'])
+const extOf = path => (baseName(path).split('.').pop() || '').toLowerCase()
+const isLocalish = value => Boolean(value) && !/^data:/i.test(value) && !isHttp(value) && (!SCHEME.test(value) || WINDOWS_ABS.test(value))
+
+function extractHistoryMaterials(messages) {
+  const files = new Map()
+  const media = new Map()
+  const web = new Map()
+  const skills = new Map()
+  const shell = new Map()
+  const tools = new Map()
+  const links = new Set()
+  let turns = 0
+  let totalToolCalls = 0
+
+  const addFile = (path, action) => {
+    const p = str(path).trim()
+
+    if (!p || !isLocalish(p)) {
+      return
+    }
+
+    const row = files.get(p) || { actions: [], name: baseName(p), path: p, count: 0 }
+
+    if (!row.actions.includes(action)) {
+      row.actions.push(action)
+    }
+
+    row.count += 1
+    files.set(p, row)
+  }
+
+  const addMedia = (path, kind, remote) => {
+    const p = str(path).trim().replace(/^`|`$/g, '')
+
+    if (!p || /^data:/i.test(p) || (remote ? !isHttp(p) : !isLocalish(p)) || media.has(p)) {
+      return
+    }
+
+    media.set(p, { kind: kind || (IMAGE_EXT.has(extOf(p)) ? 'image' : 'file'), name: baseName(p), path: p, remote })
+  }
+
+  const addWeb = (kind, value) => {
+    const v = str(value).trim()
+
+    if (!v || (kind === 'url' && !isHttp(v))) {
+      return
+    }
+
+    const key = `${kind}:${v}`
+    const row = web.get(key) || { calls: 0, kind, label: v, value: v }
+
+    row.calls += 1
+    web.set(key, row)
+  }
+
+  const addTool = (name, args) => {
+    const a = args && typeof args === 'object' ? args : {}
+    const imagePath = str(a.image_path).trim()
+
+    if (imagePath && isLocalish(imagePath)) {
+      addMedia(imagePath, 'image', false)
+      addFile(imagePath, 'read')
+    }
+
+    if (name === 'read_file') {
+      addFile(a.path, 'read')
+    } else if (name === 'write_file') {
+      addFile(a.path, 'created')
+
+      if (PREVIEW_EXT.has(extOf(str(a.path)))) {
+        addMedia(a.path, IMAGE_EXT.has(extOf(str(a.path))) ? 'image' : 'file', false)
+      }
+    } else if (name === 'patch') {
+      addFile(a.path, 'edited')
+    } else if (name === 'search_files') {
+      const p = str(a.path).trim()
+
+      if (p && p !== '.') {
+        addFile(p, 'searched')
+      }
+    } else if (name === 'vision_analyze') {
+      const u = str(a.image_url).trim()
+
+      if (isHttp(u)) {
+        addMedia(u, 'image', true)
+      } else if (isLocalish(u)) {
+        addMedia(u, 'image', false)
+        addFile(u, 'read')
+      }
+    } else if (name === 'desktop_preview') {
+      const u = str(a.url).trim()
+
+      if (isHttp(u)) {
+        addWeb('url', u)
+      } else if (isLocalish(u)) {
+        addMedia(u, IMAGE_EXT.has(extOf(u)) ? 'image' : 'file', false)
+        addFile(u, 'read')
+      }
+    } else if (name === 'web_search') {
+      addWeb('search', a.query)
+    } else if (name === 'web_extract') {
+      arr(a.urls).forEach(u => addWeb('url', u))
+    } else if (name === 'browser_navigate' || name === 'browser_exec') {
+      addWeb('url', a.url)
+    } else if (name === 'skill_view' || name === 'skill_manage') {
+      const names = [str(a.name).trim()]
+
+      if (name === 'skill_manage') {
+        for (const op of arr(a.operations)) {
+          names.push(op && typeof op === 'object' ? str(op.name).trim() : '')
+        }
+      }
+
+      for (const n of names) {
+        if (!n) {
+          continue
+        }
+
+        const row = skills.get(n) || { action: name === 'skill_manage' ? 'managed' : 'viewed', calls: 0, name: n }
+
+        if (name === 'skill_manage') {
+          row.action = 'managed'
+        }
+
+        row.calls += 1
+        skills.set(n, row)
+      }
+    } else if (name === 'terminal') {
+      const c = str(a.command).trim().slice(0, 500)
+
+      if (c) {
+        const row = shell.get(c) || { calls: 0, command: c, error: false, interrupted: false, raw: c }
+
+        row.calls += 1
+        shell.set(c, row)
+      }
+    } else if (name === 'tool_call') {
+      for (const call of arr(a.calls)) {
+        if (call && typeof call === 'object' && str(call.name) && call.name !== 'tool_call') {
+          const inner = str(call.name)
+          const row = tools.get(inner) || { calls: 0, errors: 0, name: inner }
+
+          row.calls += 1
+          tools.set(inner, row)
+          totalToolCalls += 1
+          addTool(inner, call.arguments)
+        }
+      }
+    }
+  }
+
+  for (const m of arr(messages)) {
+    if (!m || typeof m !== 'object') {
+      continue
+    }
+
+    if (m.role === 'tool') {
+      const name = str(m.name)
+
+      if (!name) {
+        continue
+      }
+
+      const wrapped = name === 'tool_call' && m.args && Array.isArray(m.args.calls) && m.args.calls.length > 0
+
+      // A tool_call wrapper is only a carrier: count the inner calls, never the wrapper itself.
+      if (!wrapped) {
+        const row = tools.get(name) || { calls: 0, errors: 0, name }
+
+        row.calls += 1
+        tools.set(name, row)
+        totalToolCalls += 1
+      }
+
+      addTool(name, m.args)
+
+      continue
+    }
+
+    if (m.role === 'user' && m.display_kind !== 'hidden') {
+      turns += 1
+    }
+
+    if (m.role !== 'user' && m.role !== 'assistant') {
+      continue
+    }
+
+    const rawText = str(m.text)
+    const text = rawText.length > 32768 ? rawText.slice(0, 32768) : rawText
+
+    for (const hit of text.matchAll(/MEDIA:[ \t]*([^\s"'<>`]{1,1024})/g)) {
+      addMedia(hit[1].replace(/[`)\].,;'"]+$/, ''), undefined, false)
+    }
+
+    for (const hit of text.matchAll(/::preview\{[^}\r\n]{0,512}?file="([^"\r\n]{1,1024})"/g)) {
+      addMedia(hit[1], 'file', false)
+    }
+
+    for (const hit of text.matchAll(/!\[[^\]\r\n]{0,240}\]\((https?:\/\/[^\s)"'<>]{1,1024})\)/gi)) {
+      if (isHttp(hit[1])) {
+        addMedia(hit[1], 'image', true)
+      }
+    }
+
+    if (m.role === 'assistant') {
+      for (const hit of text.matchAll(/https?:\/\/[^\s<>"'`]{1,2048}/g)) {
+        if (links.size >= 50) {
+          break
+        }
+
+        const url = hit[0].replace(/[).,;\]>'"]+$/, '')
+
+        if (isHttp(url) && !links.has(url)) {
+          links.add(url)
+          addWeb('url', url)
+        }
+      }
+    }
+  }
+
+  return {
+    ...EMPTY_MATERIALS,
+    files: [...files.values()],
+    media: [...media.values()],
+    shell: [...shell.values()],
+    skills: [...skills.values()],
+    tools: [...tools.values()],
+    totalToolCalls,
+    turns,
+    web: [...web.values()]
+  }
+}
+
+function mergeMaterials(backend, history) {
+  const b = backend || EMPTY_MATERIALS
+  const h = history || EMPTY_MATERIALS
+
+  const unite = (a, c, keyOf, merge) => {
+    const map = new Map()
+
+    for (const row of [...arr(a), ...arr(c)]) {
+      const key = keyOf(row)
+      const prev = map.get(key)
+
+      map.set(key, prev ? merge(prev, row) : { ...row })
+    }
+
+    return [...map.values()]
+  }
+
+  const maxCount = (x, y) => Math.max(num(x), num(y))
+
+  const tools = unite(b.tools, h.tools, row => row.name, (x, y) => ({ ...x, calls: maxCount(x.calls, y.calls), errors: maxCount(x.errors, y.errors) }))
+  const toolSum = tools.reduce((sum, row) => sum + num(row.calls), 0)
+
+  return {
+    cache: b.cache,
+    files: unite(b.files, h.files, row => row.path, (x, y) => ({
+      ...x,
+      actions: [...new Set([...arr(x.actions), ...arr(y.actions)])],
+      count: maxCount(x.count, y.count)
+    })),
+    media: unite(b.media, h.media, row => row.path, x => x),
+    shell: unite(b.shell, h.shell, row => row.command, (x, y) => ({ ...x, calls: maxCount(x.calls, y.calls) })),
+    skills: unite(b.skills, h.skills, row => row.name, (x, y) => ({
+      ...x,
+      action: x.action === 'managed' || y.action === 'managed' ? 'managed' : x.action,
+      calls: maxCount(x.calls, y.calls)
+    })),
+    tools,
+    totalToolCalls: Math.max(num(b.totalToolCalls), num(h.totalToolCalls), toolSum),
+    turns: Math.max(num(b.turns), num(h.turns)),
+    web: unite(b.web, h.web, row => `${row.kind}:${row.value}`, (x, y) => ({ ...x, calls: maxCount(x.calls, y.calls) }))
+  }
+}
+
+/**
+ * Per-session "Clear" watermark. Row ids are monotonic in SQLite even across compaction, so they beat a length index;
+ * timestamp/fingerprint fall back for rows without ids.
+ */
+const clearWatermarks = new Map()
+const clearEpochs = new Map()
+
+const rowFingerprint = row =>
+  `${str(row.role)}:${str(row.tool_call_id)}:${str(row.name)}:${str(row.text || row.context).slice(0, 120)}`
+
+function absorbRowsIntoWatermark(wm, rows) {
+  const list = arr(rows).filter(r => r && typeof r === 'object')
+
+  list.forEach(row => {
+    if (typeof row.row_id === 'number' && row.row_id > wm.maxRowId) {
+      wm.maxRowId = row.row_id
+    }
+
+    if (typeof row.timestamp === 'number' && row.timestamp > wm.maxTs) {
+      wm.maxTs = row.timestamp
+    }
+  })
+  list.forEach((row, idx) => {
+    wm.seenFingerprints.add(rowFingerprint(row))
+    wm.seenFingerprints.add(`${idx}:${rowFingerprint(row)}`)
+  })
+}
+
+function makeWatermark(rows, epoch, pendingSeal = false) {
+  const wm = {
+    clearedAtSec: Date.now() / 1000,
+    epoch,
+    maxRowId: 0,
+    maxTs: 0,
+    pendingSeal: Boolean(pendingSeal),
+    seenFingerprints: new Set()
+  }
+
+  if (!pendingSeal) {
+    absorbRowsIntoWatermark(wm, rows)
+  }
+
+  return wm
+}
+
+function filterAfterClear(rows, wm) {
+  if (!wm) {
+    return rows
+  }
+
+  if (wm.pendingSeal && Array.isArray(rows)) {
+    // Clear ran before initial `session.history` arrived: seal pre-clear rows on first snapshot.
+    const preClear = rows.filter(
+      row => row && typeof row === 'object' && !(typeof row.timestamp === 'number' && row.timestamp > wm.clearedAtSec)
+    )
+
+    absorbRowsIntoWatermark(wm, preClear)
+    wm.pendingSeal = false
+  }
+
+  return rows.filter((row, idx) => {
+    if (!row || typeof row !== 'object') {
+      return false
+    }
+
+    if (typeof row.row_id === 'number' && row.row_id > 0) {
+      return row.row_id > wm.maxRowId
+    }
+
+    const fp = rowFingerprint(row)
+
+    if (typeof row.timestamp === 'number' && row.timestamp > 0 && wm.maxTs > 0) {
+      if (row.timestamp < wm.maxTs) {
+        return false
+      }
+
+      return row.timestamp === wm.maxTs ? !wm.seenFingerprints.has(fp) : true
+    }
+
+    return !wm.seenFingerprints.has(`${idx}:${fp}`) && !wm.seenFingerprints.has(fp)
+  })
 }
 
 // ── markdown summary (pure, client side) ─────────────────────────────────────────────────────
@@ -1302,7 +1836,7 @@ function buildMarkdownSummary(t, data) {
   }
 
   if (sections.length === 0) {
-    lines.push(`_${data.materialsOffline ? t('pythonHintTitle') : t('emptyFresh')}_`)
+    lines.push(`_${t('emptyFresh')}_`)
   }
 
   for (const [title, rows] of sections) {
@@ -1498,7 +2032,8 @@ function useFocus() {
   }
 }
 
-async function fetchMaterials(ctx, runtimeId, storedId) {
+async function fetchMaterials(ctx, runtimeId, storedId, clearKey) {
+  const startEpoch = clearKey ? clearEpochs.get(clearKey) || 0 : 0
   const params = new URLSearchParams()
 
   params.set('session_id', runtimeId || storedId || '')
@@ -1507,7 +2042,14 @@ async function fetchMaterials(ctx, runtimeId, storedId) {
     params.set('stored_session_id', storedId)
   }
 
-  return normalizeMaterials(await ctx.rest(`/materials?${params.toString()}`, { timeoutMs: 8000 }))
+  const raw = await ctx.rest(`/materials?${params.toString()}`, { timeoutMs: 8000 })
+
+  // Ignore a pre-clear response that resolved after `clearMaterials` bumped the epoch.
+  if (clearKey && (clearEpochs.get(clearKey) || 0) !== startEpoch) {
+    return EMPTY_MATERIALS
+  }
+
+  return normalizeMaterials(raw)
 }
 
 function useSessionStatus(ctx) {
@@ -1537,11 +2079,15 @@ function useSessionStatus(ctx) {
     staleTime: 4000
   })
 
+  const historyId = runtimeId || storedId || ''
+  const clearKey = `${routeId}:${storedId || runtimeId || ''}`
+  const [clearVersion, setClearVersion] = useState(0)
+
   const materialsKey = useMemo(() => [QK, 'materials', runtimeId || '', storedId || ''], [runtimeId, storedId])
 
   const materialsQuery = useQuery({
     enabled: Boolean(runtimeId || storedId),
-    queryFn: () => fetchMaterials(ctx, runtimeId, storedId),
+    queryFn: () => fetchMaterials(ctx, runtimeId, storedId, clearKey),
     queryKey: materialsKey,
     refetchInterval: busy && visible ? BUSY_POLL_MS : false,
     refetchOnWindowFocus: false,
@@ -1549,8 +2095,21 @@ function useSessionStatus(ctx) {
     staleTime: 3000
   })
 
+  const historyKey = useMemo(() => [QK, 'history', historyId, routeId], [historyId, routeId])
+
+  const historyQuery = useQuery({
+    enabled: Boolean(historyId),
+    queryFn: () => requestFor(route, 'session.history', { session_id: historyId }),
+    queryKey: historyKey,
+    refetchInterval: busy && visible ? BUSY_POLL_MS : false,
+    refetchOnWindowFocus: false,
+    retry: 1,
+    staleTime: 3000
+  })
+
   const refetchBreakdown = breakdownQuery.refetch
   const refetchMaterials = materialsQuery.refetch
+  const refetchHistory = historyQuery.refetch
 
   // busy → idle: the turn just landed, so the ledger and materials moved.
   const wasBusy = useRef(busy)
@@ -1564,33 +2123,73 @@ function useSessionStatus(ctx) {
       const timer = setTimeout(() => {
         void refetchBreakdown()
         void refetchMaterials()
+        void refetchHistory()
       }, 600)
 
       return () => clearTimeout(timer)
     }
 
     return undefined
-  }, [busy, refetchBreakdown, refetchMaterials, runtimeId, storedId])
+  }, [busy, refetchBreakdown, refetchHistory, refetchMaterials, runtimeId, storedId])
 
   const refresh = useCallback(() => {
     void refetchBreakdown()
     void refetchMaterials()
-  }, [refetchBreakdown, refetchMaterials])
+    void refetchHistory()
+  }, [refetchBreakdown, refetchHistory, refetchMaterials])
+
+  const historyRows = historyQuery.data && Array.isArray(historyQuery.data.messages) ? historyQuery.data.messages : null
+  const historyLength = historyRows ? historyRows.length : 0
+
+  const historyMaterials = useMemo(() => {
+    return historyRows ? extractHistoryMaterials(filterAfterClear(historyRows, clearWatermarks.get(clearKey))) : EMPTY_MATERIALS
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clearKey, clearVersion, historyLength, historyRows])
+
+  const materials = useMemo(
+    () => mergeMaterials(materialsQuery.data || EMPTY_MATERIALS, historyMaterials),
+    [historyMaterials, materialsQuery.data]
+  )
 
   /** DELETE the recorded materials for the focused chat (runtime and stored ids), then reset. */
   const clearMaterials = useCallback(async () => {
     const ids = [...new Set([runtimeId, storedId].map(str).filter(Boolean))]
+    // Bump the epoch first: any fetch that started before this point is stale.
+    const epoch = (clearEpochs.get(clearKey) || 0) + 1
+
+    clearEpochs.set(clearKey, epoch)
 
     for (const id of ids) {
-      await ctx.rest(`/materials?session_id=${encodeURIComponent(id)}`, { method: 'DELETE', timeoutMs: 8000 })
+      try {
+        await ctx.rest(`/materials?session_id=${encodeURIComponent(id)}`, { method: 'DELETE', timeoutMs: 8000 })
+      } catch (error) {
+        if (!materialsQuery.isError) {
+          throw error
+        }
+      }
     }
 
     if (queryClient) {
+      // Drop in-flight pre-clear responses before recording the watermark and emptying the cache.
+      await queryClient.cancelQueries({ queryKey: [QK] })
+    }
+
+    const latest = queryClient ? queryClient.getQueryData(historyKey) : null
+    const loadedRows = latest && Array.isArray(latest.messages) ? latest.messages : historyRows
+    const hasSnapshot = Array.isArray(loadedRows)
+
+    clearWatermarks.set(clearKey, makeWatermark(loadedRows, epoch, !hasSnapshot))
+    setClearVersion(version => version + 1)
+
+    if (queryClient && !materialsQuery.isError) {
       queryClient.setQueryData(materialsKey, EMPTY_MATERIALS)
     }
-  }, [ctx, materialsKey, runtimeId, storedId])
+  }, [clearKey, ctx, historyKey, historyRows, materialsKey, materialsQuery.isError, runtimeId, storedId])
 
-  const ledger = useMemo(() => computeLedger(breakdownQuery.data || null, usage || null), [breakdownQuery.data, usage])
+  const ledger = useMemo(
+    () => computeLedger(breakdownQuery.data || null, usage || null, materialsQuery.data ? materialsQuery.data.cache : null, model),
+    [breakdownQuery.data, materialsQuery.data, model, usage]
+  )
 
   const artifacts = useMemo(() => {
     const seen = new Set()
@@ -1618,10 +2217,11 @@ function useSessionStatus(ctx) {
     clearMaterials,
     cwd,
     ledger,
-    loading: breakdownQuery.isFetching || materialsQuery.isFetching,
-    materials: materialsQuery.data || EMPTY_MATERIALS,
-    materialsOffline: materialsQuery.isError,
-    materialsReady: materialsQuery.isSuccess,
+    loading: breakdownQuery.isFetching || materialsQuery.isFetching || historyQuery.isFetching,
+    materials,
+    materialsOffline: materialsQuery.isError && !historyQuery.isSuccess,
+    pythonOffline: materialsQuery.isError,
+    materialsReady: materialsQuery.isSuccess || historyQuery.isSuccess,
     model,
     owner: {
       connectionId: owner && owner.connectionId ? str(owner.connectionId) : null,
@@ -1820,7 +2420,7 @@ function ContextCard({ data }) {
   }
 
   if (ledger.costUsd !== null) {
-    stats.push(usd(ledger.costUsd))
+    stats.push(costText(ledger))
   }
 
   if (data.materials.turns > 0 || data.materials.totalToolCalls > 0) {
@@ -1961,8 +2561,19 @@ function ContextCard({ data }) {
     { label: t('setupGroup'), rows: ledger.setupSegments }
   ]
 
-  const metric = (label, value) =>
-    jsxs('div', { className: 'hss-metric', children: [jsx('dt', { children: label }), jsx('dd', { className: 'hss-num', children: value })] }, label)
+  const metric = (label, value, tip) =>
+    jsx(
+      Tip,
+      {
+        label: tip || label,
+        children: jsxs('div', {
+          className: 'hss-metric',
+          tabIndex: tip ? 0 : undefined,
+          children: [jsx('dt', { children: label }), jsx('dd', { className: 'hss-num', children: value })]
+        })
+      },
+      label
+    )
 
   const details = jsxs('div', {
     className: 'hss-context-details',
@@ -1993,8 +2604,12 @@ function ContextCard({ data }) {
           metric(t('input'), fmt(ledger.inputTokens)),
           metric(t('output'), fmt(ledger.outputTokens)),
           metric(t('cacheHit'), ledger.cacheHitPct === null ? '—' : `${Math.round(ledger.cacheHitPct)}%`),
-          metric(t('speed'), ledger.avgTps === null ? '—' : `${ledger.avgTps.toFixed(1)} tok/s`),
-          metric(t('cost'), ledger.costUsd === null ? '—' : usd(ledger.costUsd)),
+          metric(
+            t('speed'),
+            ledger.avgTps === null ? '—' : `${ledger.avgTps.toFixed(1)} tok/s`,
+            ledger.avgTps === null ? t('speedPendingTip') : undefined
+          ),
+          metric(t('cost'), costText(ledger), ledger.costEstimated ? t('costEstimatedTip') : undefined),
           metric(t('compressions'), String(ledger.compressions))
         ]
       })
@@ -2303,7 +2918,8 @@ function MaterialsSection({ data }) {
 
       const path = localPath(raw, cwd)
 
-      if (!path || typeof openPreview !== 'function') {
+      // Remote UNC (//host/share) paths must never reach the file preview; only WSL UNC is local.
+      if (!path || /^[/\\]{2}(?!wsl(?:\.localhost|\$)[/\\])/i.test(path) || typeof openPreview !== 'function') {
         cannotPreview(raw)
 
         return
@@ -2414,7 +3030,7 @@ function MaterialsSection({ data }) {
   const total = CATEGORIES.reduce((sum, key) => sum + totals[key], 0)
   const recorded =
     materials.files.length + materials.media.length + materials.web.length + materials.skills.length + materials.shell.length + materials.tools.length
-  const canClear = data.materialsReady && !data.materialsOffline && recorded > 0
+  const canClear = data.materialsReady && recorded > 0
   const clearing = clearState === 'clearing'
 
   const clearControls =
@@ -2689,16 +3305,13 @@ function MaterialsSection({ data }) {
     )
   }
 
-  const hint = data.materialsOffline &&
+  const hint = data.pythonOffline &&
     jsxs('div', {
       className: 'hss-hint',
       role: 'note',
       children: [
         jsx(Codicon, { className: 'hss-hint-icon', name: 'info', size: '0.875rem' }),
-        jsxs('div', {
-          className: 'hss-hint-text',
-          children: [jsx('p', { className: 'hss-hint-title', children: t('pythonHintTitle') }), jsx('p', { children: t('pythonHint') })]
-        })
+        jsx('div', { className: 'hss-hint-text', children: jsx('p', { children: t('pythonHint') }) })
       ]
     })
 
@@ -2733,8 +3346,7 @@ function MaterialsSection({ data }) {
         ]
       }),
       total === 0
-        ? !data.materialsOffline &&
-          jsx('div', {
+        ? jsx('div', {
             className: 'hss-card',
             children: jsx('p', {
               className: 'hss-muted',
@@ -2793,12 +3405,16 @@ function StatusPill() {
   const usage = useValue(S.focusedUsage())
   const busy = Boolean(useValue(S.busy()))
   const { runtimeId, storedId } = useFocus()
+  const owner = useValue(S.focusedSessionOwner())
+  const gatewayProfile = str(useValue(S.gatewayProfile()))
+  const activeConnectionId = useValue(S.connectionId())
+  const clearKey = `${routeKey(routeFor(owner, gatewayProfile, activeConnectionId))}:${storedId || runtimeId || ''}`
   const ctx = pluginCtx
 
   // Shares the panel's query key, so the pill and the panel never fetch twice.
   const materialsQuery = useQuery({
     enabled: Boolean(ctx && (runtimeId || storedId)),
-    queryFn: () => fetchMaterials(ctx, runtimeId, storedId),
+    queryFn: () => fetchMaterials(ctx, runtimeId, storedId, clearKey),
     queryKey: [QK, 'materials', runtimeId || '', storedId || ''],
     refetchOnWindowFocus: false,
     retry: false,

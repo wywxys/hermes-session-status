@@ -54,6 +54,11 @@ _OUTPUT_EXT = {
     ".mp4", ".mov", ".webm", ".pdf", ".csv", ".xlsx", ".docx", ".pptx", ".zip", ".json",
     ".txt", ".md", ".html",
 }
+_PREVIEW = re.compile(r"::preview\{[^}\r\n]{0,512}?file=\"([^\"\r\n]{1,1024})\"")
+_MD_IMAGE = re.compile(r"!\[[^\]\r\n]{0,240}\]\(<?(https?://[^\s)\"'<>]{1,1024})", re.I)
+_IMAGE_ARG_KEYS = ("image_url", "image_path")
+# (input, cache_read, cache_write, output) USD per 1M tokens — public list prices, estimate only.
+_RATE_DEFAULT = (2.0, 0.50, 2.0, 8.0)
 _IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp"}
 
 
@@ -169,6 +174,8 @@ def empty_cache() -> dict:
         "input_tokens": 0,
         "cached_tokens": 0,
         "cache_write_tokens": 0,
+        "output_tokens": 0,
+        "est_cost_usd": 0.0,
         "ttfb_sum": 0,
         "ttfb_n": 0,
         "recent_turns": [],
@@ -269,6 +276,43 @@ def analyze_schema(tools: list) -> dict:
     }
 
 
+def _rate_card(model: str) -> tuple:
+    """(input, cache_read, cache_write, output) per 1M tokens; MUST match plugin.js estimatePublicCostUsd."""
+    m = model.lower()
+    if "opus" in m:
+        return (15.0, 1.5, 18.75, 75.0)
+    if "sonnet" in m:
+        return (3.0, 0.30, 3.75, 15.0)
+    if "haiku" in m:
+        return (0.80, 0.08, 1.0, 4.0)
+    if "gemini" in m:
+        if any(k in m for k in ("pro", "carbon", "ultra")):
+            return (1.25, 0.31, 1.25, 10.0)
+        return (0.30, 0.075, 0.30, 2.50)
+    if "mini" in m or "nano" in m:
+        return (0.15, 0.075, 0.15, 0.60)
+    if "deepseek" in m:
+        return (0.27, 0.07, 0.27, 1.10)
+    if any(k in m for k in ("gpt-5", "gpt-6", "astra", "claude")) or re.search(r"\bo[34]\b", m):
+        return (2.50, 0.625, 2.50, 10.0)
+    return _RATE_DEFAULT
+
+
+def _estimate_call_cost_usd(model: Any, uncached_input: Any, cache_read: Any, cache_write: Any,
+                            output_tokens: Any) -> float:
+    """Public list-price estimate for one call; 0.0 when the model is unknown/empty."""
+    name = model.strip() if isinstance(model, str) else ""
+    if not name:
+        return 0.0
+    r_in, r_read, r_write, r_out = _rate_card(name)
+    def n(v: Any) -> int:
+        v = _num(v)
+        return max(0, int(v)) if v is not None else 0
+    total = (n(uncached_input) * r_in + n(cache_read) * r_read
+             + n(cache_write) * r_write + n(output_tokens) * r_out)
+    return total / 1_000_000.0
+
+
 def apply_pre_request(rec: dict, model: Any, tool_count: Any, request: Any, now: float) -> dict:
     c = rec["cache"]
     tools = extract_tools(request)
@@ -298,6 +342,9 @@ def apply_post_request(rec: dict, turn_id: Any, model: Any, usage: Any, api_dura
     input_tok = _first_int(usage, "prompt_tokens", "input_tokens")
     cached = _first_int(usage, "cache_read_tokens", "cached_tokens", "cache_read_input_tokens")
     written = _first_int(usage, "cache_write_tokens", "cache_creation_input_tokens")
+    out_tok = _first_int(usage, "output_tokens", "completion_tokens")
+    # prompt_tokens (ApiRequestHooksMixin) already includes cache read/write; never go negative.
+    uncached = max(0, input_tok - cached - written)
     model = model if isinstance(model, str) else ""
     tid = turn_id if isinstance(turn_id, str) else (str(turn_id) if isinstance(turn_id, int) else "")
     tid = tid.strip()
@@ -334,16 +381,30 @@ def apply_post_request(rec: dict, turn_id: Any, model: Any, usage: Any, api_dura
     if ttfb is not None:
         c["ttfb_sum"] += ttfb
         c["ttfb_n"] += 1
+    e = _num(ended_at)
+    if e is None and s is not None and dur is not None and dur >= 0:
+        e = s + dur
+    gen_s = None
+    if e is not None and f is not None and e - f >= 0.05:
+        gen_s = e - f
+    elif dur is not None and dur >= 0.05:
+        gen_s = float(dur)
+    tps = round(out_tok / gen_s, 1) if out_tok > 0 and gen_s else None
+    gen_s = round(gen_s, 4) if gen_s else None
+    cost = _estimate_call_cost_usd(model, uncached, cached, written, out_tok)
     ts = next((v for v in (_num(ended_at), s) if v is not None and v > 1e9), now)
 
     c["api_calls"] += 1
     c["input_tokens"] += input_tok
     c["cached_tokens"] += cached
     c["cache_write_tokens"] += written
+    c["output_tokens"] = int(c.get("output_tokens", 0)) + out_tok
+    c["est_cost_usd"] = round(float(c.get("est_cost_usd", 0.0)) + cost, 6)
     c["recent_turns"].append({
         "call": c["api_calls"], "turn_id": tid or None, "ts": int(ts), "model": model,
         "input_tokens": input_tok, "cached_tokens": cached, "hit_pct": hit,
         "drop_reason": reason, "llm_ms": llm_ms, "ttfb_ms": ttfb,
+        "output_tokens": out_tok, "tps": tps, "gen_s": gen_s,
     })
     del c["recent_turns"][:-MAX_RECENT_TURNS]
     c["updated_at"] = rec["updated_at"] = now
@@ -372,6 +433,24 @@ def apply_tool_latency(rec: dict, tool_name: Any, duration_ms: Any) -> dict:
     return rec
 
 
+def _weighted_tps(turns: list) -> Optional[float]:
+    """sum(output) / sum(generation seconds) over the last API calls (gateway-style weighted avg)."""
+    sum_out, sum_gen = 0.0, 0.0
+    for t in turns:
+        out = t.get("output_tokens")
+        gen = t.get("gen_s")
+        if not isinstance(gen, (int, float)) or isinstance(gen, bool) or gen <= 0:
+            tps = t.get("tps")  # records written before gen_s existed
+            if isinstance(out, (int, float)) and isinstance(tps, (int, float)) and tps > 0:
+                gen = out / tps
+            else:
+                continue
+        if isinstance(out, (int, float)) and out > 0:
+            sum_out += out
+            sum_gen += gen
+    return round(sum_out / sum_gen, 1) if sum_gen > 0 and sum_out > 0 else None
+
+
 def cache_profile(rec: Optional[dict]) -> dict:
     c = empty_cache()
     c.update((rec or {}).get("cache") or {})
@@ -384,6 +463,7 @@ def cache_profile(rec: Optional[dict]) -> dict:
         for n, s in c["tool_latency"].items()
     ]
     latency.sort(key=lambda t: (-t["total_ms"], t["tool"]))
+    tps_vals = [t["tps"] for t in turns if isinstance(t.get("tps"), (int, float))]
     return {
         "summary": {
             "api_calls": c["api_calls"],
@@ -401,6 +481,10 @@ def cache_profile(rec: Optional[dict]) -> dict:
             "terminal_ms": c["terminal_ms"],
             "terminal_share_pct": _pct(c["terminal_ms"], c["total_tool_ms"]),
             "avg_ttfb_ms": round(c["ttfb_sum"] / c["ttfb_n"]) if c["ttfb_n"] else None,
+            "total_output_tokens": int(c.get("output_tokens", 0)),
+            "avg_tps": _weighted_tps(turns[-10:]),
+            "latest_tps": tps_vals[-1] if tps_vals else None,
+            "est_cost_usd": round(float(c.get("est_cost_usd", 0.0)), 6) if c["api_calls"] else None,
         },
         "schema_groups": [
             {"group": g["group"], "kind": g["kind"], "tool_count": g["tool_count"],
@@ -415,8 +499,10 @@ def cache_profile(rec: Optional[dict]) -> dict:
 def merge_cache(a: dict, b: dict) -> dict:
     out = empty_cache()
     for key in ("api_calls", "input_tokens", "cached_tokens", "cache_write_tokens", "ttfb_sum",
-                "ttfb_n", "schema_changes", "compactions", "total_tool_ms", "terminal_ms"):
+                "ttfb_n", "schema_changes", "compactions", "total_tool_ms", "terminal_ms",
+                "output_tokens"):
         out[key] = int(a.get(key, 0)) + int(b.get(key, 0))
+    out["est_cost_usd"] = round(float(a.get("est_cost_usd", 0.0)) + float(b.get("est_cost_usd", 0.0)), 6)
     newer = b if b.get("updated_at", 0) >= a.get("updated_at", 0) else a
     for key in ("meta", "schema_groups", "schema_tokens", "schema_tool_count", "schema_hash",
                 "prev_hit", "prev_model", "pending_compaction", "schema_changed_pending",
@@ -522,7 +608,7 @@ def _touch_shell(rec: dict, args: dict, result: Any, now: float) -> None:
     raw = args.get("command")
     if not isinstance(raw, str) or not raw.strip():
         return
-    raw = raw[:SHELL_RAW_MAX]
+    raw = raw.strip()[:SHELL_RAW_MAX]
     code, status, failed = _exit_status(result)
     item = _upsert(
         rec["shell"],
@@ -537,6 +623,20 @@ def _touch_shell(rec: dict, args: dict, result: Any, now: float) -> None:
         item["status"] = status
 
 
+def _add_media_auto(rec: dict, raw: str, now: float) -> None:
+    value = canonical(raw)
+    ext = os.path.splitext(re.split(r"[?#]", value)[0])[1].lower()
+    _add_media(rec, "image" if ext in _IMAGE_EXT else "file", value, now)
+
+
+def _scan_embedded_media(rec: dict, text: str, now: float) -> None:
+    for match in _PREVIEW.finditer(text):
+        _add_media_auto(rec, match.group(1), now)
+    for match in _MD_IMAGE.finditer(text):
+        if safe_http_url(match.group(1)):
+            _add_media(rec, "image", match.group(1), now)
+
+
 def _scan_result_media(rec: dict, result: Any, now: float) -> None:
     if result is None:
         return
@@ -544,6 +644,7 @@ def _scan_result_media(rec: dict, result: Any, now: float) -> None:
     for text in _strings(parsed):
         for match in _MEDIA_LINE.finditer(text):
             _add_media(rec, "file", match.group(1), now)
+        _scan_embedded_media(rec, text, now)
         for match in _URL.finditer(text):
             url = match.group(0).rstrip(".,;:!?")
             ext = os.path.splitext(urlsplit(url).path)[1].lower()
@@ -575,10 +676,16 @@ def _handle(rec: dict, name: str, args: dict, result: Any, now: float) -> None:
             _touch_skill(rec, skill, "managed", now)
     elif name == "terminal":
         _touch_shell(rec, args, result, now)
-    elif name == "vision_analyze":
-        value = canonical(_text(args.get("image_url")))
-        if value:
-            _add_media(rec, "image", value, now)
+    image_path = _text(args.get("image_path"))
+    if image_path:
+        _touch_file(rec, image_path, "read", now)
+    if name == "vision_analyze" or any(args.get(k) for k in _IMAGE_ARG_KEYS):
+        for key in _IMAGE_ARG_KEYS:
+            value = canonical(_text(args.get(key)))
+            if value:
+                _add_media(rec, "image", value, now)
+    for text in _strings(args):
+        _scan_embedded_media(rec, text, now)
 
 
 def _count_tool(rec: dict, name: str, failed: bool) -> None:

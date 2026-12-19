@@ -502,7 +502,8 @@ def test_empty_payload_has_locked_cache_profile_shape(store):
         "api_calls": 0, "cache_hit_pct": 0.0, "latest_hit_pct": None, "latest_drop_reason": None,
         "total_input_tokens": 0, "total_cached_tokens": 0, "total_cache_write_tokens": 0,
         "schema_tokens": 0, "schema_tool_count": 0, "schema_changes": 0, "compactions": 0,
-        "total_tool_ms": 0, "terminal_ms": 0, "terminal_share_pct": 0.0, "avg_ttfb_ms": None}
+        "total_tool_ms": 0, "terminal_ms": 0, "terminal_share_pct": 0.0, "avg_ttfb_ms": None,
+        "total_output_tokens": 0, "avg_tps": None, "latest_tps": None, "est_cost_usd": None}
 
 
 def test_session_start_never_counts_turns(hooks, store):
@@ -794,3 +795,174 @@ def test_legacy_record_without_cache_loads(store):
     assert payload["turns"] == 4 and payload["cache_profile"]["summary"]["api_calls"] == 0
     store.record_tool_call("old", "terminal", {"command": "x"}, duration_ms=3)
     assert store.load("old")["cache_profile"]["summary"]["terminal_ms"] == 3
+
+
+# ── speed / cost / image media ─────────────────────────────────────────────
+
+
+def test_tps_from_first_chunk_and_rolling_average(hooks, store):
+    # _post: ended = start+1.45, first chunk = start+0.42 -> gen 1.03s; 50 tokens -> 48.5
+    hooks["post_api_request"](**_post("s", 100, 0, turn="t1"))
+    cp = _profile(store, "s")
+    assert cp["recent_turns"][0]["tps"] == 48.5 and cp["recent_turns"][0]["output_tokens"] == 50
+    assert cp["summary"]["latest_tps"] == 48.5 and cp["summary"]["avg_tps"] == 48.5
+    assert cp["summary"]["total_output_tokens"] == 50
+    for i in range(12):
+        hooks["post_api_request"](**_post("s", 100, 0, turn=f"x{i}", duration=2.0, ttfb=1.0,
+                                          usage={"prompt_tokens": 100, "completion_tokens": 100}))
+    s = _profile(store, "s")["summary"]
+    assert s["latest_tps"] == 100.0 and s["avg_tps"] == 100.0  # last 10 only
+    assert s["total_output_tokens"] == 1250
+
+
+def test_tps_fallbacks_and_none(hooks, store):
+    kw = _post("s", 100, 0, duration=2.0)
+    kw["first_chunk_at"] = None
+    hooks["post_api_request"](**kw)  # falls back to api_duration
+    assert _profile(store, "s")["recent_turns"][-1]["tps"] == 25.0
+    kw = _post("s", 100, 0, turn="t2", duration=2.0)
+    kw["first_chunk_at"] = kw["ended_at"] - 0.01  # window too small -> api_duration
+    hooks["post_api_request"](**kw)
+    assert _profile(store, "s")["recent_turns"][-1]["tps"] == 25.0
+    # longest duration -> newest ts, so the merged-by-ts view keeps it last
+    kw = _post("s", 100, 0, turn="t3", duration=3.0, usage={"prompt_tokens": 10, "output_tokens": 0})
+    kw["first_chunk_at"] = None
+    hooks["post_api_request"](**kw)
+    assert _profile(store, "s")["recent_turns"][-1]["tps"] is None
+    s = _profile(store, "s")["summary"]
+    assert s["avg_tps"] == 25.0 and s["latest_tps"] == 25.0
+
+
+def test_tps_started_plus_duration_when_no_ended_at(hooks, store):
+    kw = _post("s", 100, 0, duration=2.0, ttfb=1.0)
+    kw["ended_at"] = None
+    hooks["post_api_request"](**kw)
+    assert _profile(store, "s")["recent_turns"][-1]["tps"] == 50.0
+
+
+@pytest.mark.parametrize("model,rates", [
+    ("claude-opus-4", (15.0, 1.5, 18.75, 75.0)),
+    ("claude-sonnet-4", (3.0, 0.30, 3.75, 15.0)),
+    ("claude-3-haiku", (0.80, 0.08, 1.0, 4.0)),
+    ("gemini-2.5-pro", (1.25, 0.31, 1.25, 10.0)),
+    ("gemini-2.5-flash", (0.30, 0.075, 0.30, 2.50)),
+    ("gpt-5", (2.50, 0.625, 2.50, 10.0)),
+    ("claude-x", (2.50, 0.625, 2.50, 10.0)),
+    ("gpt-4o-mini", (0.15, 0.075, 0.15, 0.60)),
+    ("deepseek-v3", (0.27, 0.07, 0.27, 1.10)),
+    ("some-other-model", (2.0, 0.50, 2.0, 8.0)),
+])
+def test_cost_rate_cards(model, rates):
+    got = materials._estimate_call_cost_usd(model, 1_000_000, 1_000_000, 1_000_000, 1_000_000)
+    assert got == pytest.approx(sum(rates))
+
+
+def test_cost_empty_model_and_negative_inputs():
+    assert materials._estimate_call_cost_usd("", 10, 10, 10, 10) == 0.0
+    assert materials._estimate_call_cost_usd("sonnet", -5, None, "x", 0) == 0.0
+
+
+def test_est_cost_accumulates_and_uncached_never_negative(hooks, store):
+    # prompt_tokens includes cache read/write: uncached = 1_000_000 - 400_000 - 100_000
+    hooks["post_api_request"](**_post("s", 1_000_000, 0, model="claude-sonnet-4", usage={
+        "prompt_tokens": 1_000_000, "cache_read_tokens": 400_000, "cache_write_tokens": 100_000,
+        "output_tokens": 10_000}))
+    expect = 0.5 * 3.0 + 0.4 * 0.30 + 0.1 * 3.75 + 0.01 * 15.0
+    assert _profile(store, "s")["summary"]["est_cost_usd"] == pytest.approx(expect, abs=1e-6)
+    # inconsistent usage: cache exceeds prompt -> uncached clamps to 0
+    hooks["post_api_request"](**_post("s", 0, 0, turn="t2", model="claude-sonnet-4", usage={
+        "prompt_tokens": 100, "cache_read_tokens": 1_000_000}))
+    assert _profile(store, "s")["summary"]["est_cost_usd"] == pytest.approx(expect + 0.30, abs=1e-6)
+
+
+def test_vision_analyze_local_path_and_image_path_arg():
+    rec = run("vision_analyze", {"image_url": "/tmp/shot.png"})
+    assert rec["media"][0]["kind"] == "image" and rec["media"][0]["remote"] is False
+    rec = run("other_tool", {"image_path": "/tmp/a.jpg", "image_url": "https://x.example.com/b.png"})
+    assert {m["path"] for m in rec["media"]} == {"/tmp/a.jpg", "https://x.example.com/b.png"}
+    assert all(m["kind"] == "image" for m in rec["media"])
+
+
+def test_image_args_reject_data_uri():
+    assert run("vision_analyze", {"image_url": "data:image/png;base64,AAAA"})["media"] == []
+    assert run("x", {"image_path": "data:image/png;base64,AAAA"})["media"] == []
+
+
+def test_preview_and_markdown_image_in_result():
+    result = 'Here ::preview{file="/tmp/out/page.html"} and ::preview{file="/tmp/pic.png"} ' \
+             '![chart](https://cdn.example.com/c?id=1) ![bad](javascript:alert(1))'
+    rec = run("x_tool", {}, result)
+    by = {m["path"]: m for m in rec["media"]}
+    assert by["/tmp/pic.png"]["kind"] == "image" and by["/tmp/out/page.html"]["kind"] == "file"
+    assert by["https://cdn.example.com/c?id=1"]["kind"] == "image"
+    assert by["https://cdn.example.com/c?id=1"]["remote"] is True
+    assert len(by) == 3
+
+
+def test_legacy_cache_without_new_fields_loads_and_merges():
+    cp = materials.cache_profile({"cache": {"api_calls": 1, "recent_turns": [{"hit_pct": 1.0, "drop_reason": None}]}})
+    assert cp["summary"]["avg_tps"] is None and cp["summary"]["total_output_tokens"] == 0
+    merged = materials.merge_cache({"output_tokens": 3, "est_cost_usd": 0.1}, {"output_tokens": 4, "est_cost_usd": 0.2})
+    assert merged["output_tokens"] == 7 and merged["est_cost_usd"] == pytest.approx(0.3)
+
+
+# ── adversarial-review regressions ─────────────────────────────────────────
+
+def test_tool_call_wrapper_expands_inner_only_and_skill_ops_image_path():
+    rec = materials.empty_record()
+    materials.apply_tool_call(rec, "tool_call", {"calls": [
+        {"name": "skill_manage", "arguments": {"operations": [{"name": "alpha"}, {"name": "beta"}]}},
+        {"name": "vision_analyze", "arguments": {"image_path": "/tmp/p.png"}},
+    ]}, now=1)
+    assert rec["total_tool_calls"] == 2
+    assert "tool_call" not in rec["tools"]
+    assert {s["name"] for s in rec["skills"]} == {"alpha", "beta"}
+    assert any(m["path"] == "/tmp/p.png" for m in rec["media"])
+    assert any(f["path"] == "/tmp/p.png" for f in rec["files"])
+
+
+def test_shell_command_trimmed_then_cut_to_500():
+    long_cmd = "  " + "x" * 600 + "  "
+    rec = run("terminal", {"command": long_cmd})
+    assert rec["shell"][0]["raw_command"] == long_cmd.strip()[:500]
+
+
+@pytest.mark.parametrize("model,rate", [
+    ("claude-opus-4", (15.0, 1.5, 18.75, 75.0)),
+    ("claude-sonnet-4", (3.0, 0.30, 3.75, 15.0)),
+    ("claude-haiku", (0.80, 0.08, 1.0, 4.0)),
+    ("gemini-2.5-pro", (1.25, 0.31, 1.25, 10.0)),
+    ("gemini-flash", (0.30, 0.075, 0.30, 2.50)),
+    ("gpt-5-mini", (0.15, 0.075, 0.15, 0.60)),
+    ("deepseek-v3", (0.27, 0.07, 0.27, 1.10)),
+    ("gpt-5", (2.50, 0.625, 2.50, 10.0)),
+    ("o3", (2.50, 0.625, 2.50, 10.0)),
+    ("o4", (2.50, 0.625, 2.50, 10.0)),
+    ("llama", (2.0, 0.50, 2.0, 8.0)),
+])
+def test_rate_table_matches_js(model, rate):
+    assert materials._rate_card(model) == rate
+    js = (ROOT / "desktop" / "plugin.js").read_text(encoding="utf-8")
+    for value in rate:
+        assert re.search(r"\b" + re.escape(repr(value).rstrip("0").rstrip(".") if value != 0.30 else "0.3") + r"\b", js)
+    assert materials._estimate_call_cost_usd("", 1000, 0, 0, 1000) == 0.0
+
+
+def test_avg_tps_is_weighted_over_last_ten_calls():
+    rec = materials.empty_record()
+    # 1 slow call (10 tok / 10 s) then a fast one (100 tok / 1 s): weighted = 110/11 = 10.0, mean of tps = 55
+    for out, dur in ((10, 10.0), (100, 1.0)):
+        materials.apply_post_request(rec, None, "m", {"prompt_tokens": 5, "output_tokens": out},
+                                     dur, None, None, None, 1.0)
+    assert materials.cache_profile(rec)["summary"]["avg_tps"] == 10.0
+    empty = materials.empty_record()
+    materials.apply_post_request(empty, None, "m", {"prompt_tokens": 5, "output_tokens": 0},
+                                 1.0, None, None, None, 1.0)
+    assert materials.cache_profile(empty)["summary"]["avg_tps"] is None
+
+
+def test_md_image_regex_is_bounded():
+    import time
+    t0 = time.time()
+    materials._scan_embedded_media(materials.empty_record(), "![" * 65536, 1.0)
+    assert time.time() - t0 < 1.0
