@@ -966,3 +966,39 @@ def test_md_image_regex_is_bounded():
     t0 = time.time()
     materials._scan_embedded_media(materials.empty_record(), "![" * 65536, 1.0)
     assert time.time() - t0 < 1.0
+
+
+def test_lineage_cache_and_throttled_prune(tmp_path, monkeypatch):
+    st = materials.MaterialStore(tmp_path, max_sessions=2)
+    st.record_session_start("a")
+    st.record_compaction("b", "a")  # writes lineage
+    reads = []
+    real = json.loads
+    monkeypatch.setattr(materials.json, "loads", lambda *a, **k: reads.append(1) or real(*a, **k))
+    first = st._read_lineage()
+    n = len(reads)
+    assert st._read_lineage() == first and len(reads) == n  # served from cache
+    # equal-size atomic replace in the same mtime_ns tick still invalidates via st_ino
+    lp = tmp_path / materials.LINEAGE_FILE
+    old_st = lp.stat()
+    replacement = tmp_path / "replacement.json"
+    replacement.write_text('{"x": "z"}', encoding="utf-8")
+    os.utime(replacement, ns=(old_st.st_atime_ns, old_st.st_mtime_ns))
+    os.replace(replacement, lp)
+    assert st._read_lineage() == {"x": "z"}
+    # non-dict JSON clears cached dict
+    lp.write_text("[]", encoding="utf-8")
+    assert st._read_lineage() == {} and st._lineage_cache is None
+    # prune runs on a fresh store even when monotonic uptime < PRUNE_INTERVAL_S
+    fresh = materials.MaterialStore(tmp_path, max_sessions=2)
+    calls = []
+    monkeypatch.setattr(fresh, "_prune", lambda root: calls.append(1))
+    monkeypatch.setattr(materials.time, "monotonic", lambda: 5.0)
+    fresh.record_session_start("a")  # existing file, first write on fresh store
+    fresh.record_session_start("a")  # within interval
+    assert calls == [1]
+    fresh.record_session_start("brand-new")
+    assert calls == [1, 1]
+    monkeypatch.setattr(materials.time, "monotonic", lambda: 5.0 + materials.PRUNE_INTERVAL_S + 1)
+    fresh.record_session_start("a")
+    assert calls == [1, 1, 1]

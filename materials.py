@@ -32,6 +32,7 @@ MAX_LINEAGE = 500
 MAX_TURN_IDS = 500
 MAX_LATENCY_TOOLS = 100
 LINEAGE_FILE = "_lineage.json"
+PRUNE_INTERVAL_S = 60.0
 HIT_MIN_PREV = 40.0
 HIT_DROP_DELTA = 30.0
 
@@ -828,6 +829,8 @@ class MaterialStore:
         self._root = Path(root) if root is not None else None
         self.max_sessions = max_sessions
         self._lock = threading.RLock()
+        self._lineage_cache: Optional[tuple] = None  # (path, mtime_ns, size, ino, data)
+        self._last_prune_mono: Optional[float] = None
 
     @property
     def root(self) -> Path:
@@ -845,17 +848,32 @@ class MaterialStore:
         return self.root / LINEAGE_FILE
 
     def _read_lineage(self) -> dict:
+        path = self._lineage_path()
         try:
-            data = json.loads(self._lineage_path().read_text(encoding="utf-8"))
+            st = path.stat()
+        except OSError:
+            self._lineage_cache = None
+            return {}
+        sig = (str(path), st.st_mtime_ns, st.st_size, st.st_ino)
+        cached = self._lineage_cache
+        if cached is not None and cached[:4] == sig:
+            return dict(cached[4])
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
+            self._lineage_cache = None
             return {}
         if not isinstance(data, dict):
+            self._lineage_cache = None
             return {}
-        return {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str)}
+        clean = {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str)}
+        self._lineage_cache = (*sig, clean)
+        return dict(clean)
 
     def _write_lineage(self, lineage: dict) -> None:
         while len(lineage) > MAX_LINEAGE:
             lineage.pop(next(iter(lineage)))
+        self._lineage_cache = None
         self._atomic_write(self._lineage_path(), lineage)
 
     @staticmethod
@@ -901,7 +919,6 @@ class MaterialStore:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump(obj, fh, ensure_ascii=False)
                 fh.flush()
-                os.fsync(fh.fileno())
             os.chmod(tmp, FILE_MODE)
             os.replace(tmp, target)
         except BaseException:
@@ -913,8 +930,13 @@ class MaterialStore:
 
     def _write(self, session_id: str, rec: dict) -> None:
         root = self.root
-        self._atomic_write(root / session_filename(session_id), rec)
-        self._prune(root)
+        target = root / session_filename(session_id)
+        is_new = not target.exists()
+        self._atomic_write(target, rec)
+        now = time.monotonic()
+        if is_new or self._last_prune_mono is None or now - self._last_prune_mono >= PRUNE_INTERVAL_S:
+            self._last_prune_mono = now
+            self._prune(root)
 
     def _prune(self, root: Path) -> None:
         files = []
