@@ -53,7 +53,7 @@ def test_plugin_yaml():
     yaml = pytest.importorskip("hermes_yaml")
     data = yaml.safe_load((ROOT / "plugin.yaml").read_text())
     assert data["name"] == "session-status"
-    assert data["version"] == "1.1.0"
+    assert data["version"] == "1.1.1"
     assert data["author"] == "Yashan Xiang (@wywxys)"
     assert data["license"] == "MIT"
     assert data["requires_hermes"] == ">=1.0.0"
@@ -354,7 +354,7 @@ def test_api_router_exports():
 def test_api_health(client):
     r = client.get("/api/plugins/session-status/health")
     assert r.status_code == 200
-    assert r.json() == {"ok": True, "plugin": "session-status", "version": "1.1.0"}
+    assert r.json() == {"ok": True, "plugin": "session-status", "version": "1.1.1"}
 
 
 def test_api_materials_empty(client):
@@ -1002,3 +1002,38 @@ def test_lineage_cache_and_throttled_prune(tmp_path, monkeypatch):
     monkeypatch.setattr(materials.time, "monotonic", lambda: 5.0 + materials.PRUNE_INTERVAL_S + 1)
     fresh.record_session_start("a")
     assert calls == [1, 1, 1]
+
+
+def test_schema_hash_detects_equal_length_content_changes():
+    t1 = [{"type": "function", "function": {"name": "op", "description": "read data", "parameters": {"type": "object"}}}]
+    t2 = [{"type": "function", "function": {"name": "op", "description": "send data", "parameters": {"type": "object"}}}]
+    s1 = materials.analyze_schema(t1)
+    s2 = materials.analyze_schema(t2)
+    assert s1["hash"] != s2["hash"]
+    rec = materials.empty_record()
+    materials.apply_pre_request(rec, "claude-5.5-sonnet", 1, {"body": {"tools": t1}}, 1.0)
+    materials.apply_post_request(rec, "t1", "claude-5.5-sonnet", {"prompt_tokens": 5000, "cache_read_tokens": 4500, "output_tokens": 20}, 1.0, None, None, None, 1.0)
+    materials.apply_pre_request(rec, "claude-5.5-sonnet", 1, {"body": {"tools": t2}}, 2.0)
+    materials.apply_post_request(rec, "t2", "claude-5.5-sonnet", {"prompt_tokens": 5000, "cache_read_tokens": 100, "output_tokens": 20}, 1.0, None, None, None, 2.0)
+    prof = materials.cache_profile(rec)
+    assert prof["summary"]["schema_changes"] == 1
+    assert prof["recent_turns"][-1]["drop_reason"] == "schema_changed"
+
+
+def test_default_data_dir_does_not_cross_profiles_on_storage_error(monkeypatch, tmp_path):
+    import types
+
+    fake_storage = types.ModuleType("plugins.plugin_storage")
+
+    def broken_dir(name):
+        raise FileNotFoundError(f"removed profile for {name}")
+
+    fake_storage.plugin_data_dir = broken_dir
+    fake_pkg = types.ModuleType("plugins")
+    fake_pkg.plugin_storage = fake_storage
+    monkeypatch.setitem(sys.modules, "plugins", fake_pkg)
+    monkeypatch.setitem(sys.modules, "plugins.plugin_storage", fake_storage)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    with pytest.raises(FileNotFoundError, match="removed profile"):
+        materials.default_data_dir()
+    assert not (tmp_path / "home" / ".hermes").exists()

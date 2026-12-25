@@ -252,27 +252,26 @@ def extract_tools(request: Any) -> Optional[list]:
 
 def analyze_schema(tools: list) -> dict:
     groups: dict = {}
-    names = []
-    total_bytes = 0
+    canonical_entries: list[tuple[str, str]] = []
     for tool in tools:
         name = _tool_name(tool)
         if not name:
             continue
-        raw = json.dumps(tool, ensure_ascii=False, default=str)
-        total_bytes += len(raw.encode("utf-8", "replace"))
-        names.append(name)
+        raw = json.dumps(tool, ensure_ascii=False, sort_keys=True, default=str)
+        canonical_entries.append((name, raw))
         group, kind = classify_tool(name)
         g = groups.setdefault(group, {"group": group, "kind": kind, "tool_count": 0, "est_tokens": 0})
         g["tool_count"] += 1
         g["est_tokens"] += max(1, len(raw) // 4)
+    canonical_entries.sort()
     digest = hashlib.sha256(
-        (json.dumps(sorted(names)) + "|" + str(total_bytes)).encode("utf-8", "replace")
+        "\n".join(f"{name}:{raw}" for name, raw in canonical_entries).encode("utf-8", "replace")
     ).hexdigest()
     ordered = sorted(groups.values(), key=lambda g: (-g["est_tokens"], g["group"]))
     return {
         "groups": ordered[:MAX_SCHEMA_GROUPS],
         "tokens": sum(g["est_tokens"] for g in ordered),
-        "tool_count": len(names),
+        "tool_count": len(canonical_entries),
         "hash": digest,
     }
 
@@ -811,15 +810,15 @@ def session_filename(session_id: str) -> str:
 
 
 def default_data_dir() -> Path:
-    """``plugin_data_dir("session-status")``; a home-relative folder when Hermes isn't importable."""
+    """``plugin_data_dir("session-status")``; a ``$HERMES_HOME`` folder only when Hermes isn't importable."""
     try:
         from plugins.plugin_storage import plugin_data_dir
-
-        return Path(plugin_data_dir(PLUGIN_NAME))
-    except Exception:
-        fallback = Path.home() / ".hermes" / "plugin-data" / PLUGIN_NAME
+    except ImportError:
+        base = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes")).expanduser()
+        fallback = base / "plugin-data" / PLUGIN_NAME
         fallback.mkdir(parents=True, exist_ok=True)
         return fallback
+    return Path(plugin_data_dir(PLUGIN_NAME))
 
 
 class MaterialStore:
